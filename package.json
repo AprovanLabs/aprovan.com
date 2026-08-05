@@ -8,5 +8,11 @@
     "build": "pnpm --filter @aprovan/home-web build",
     "deploy:web": "scripts/deploy-web.sh"
   },
-  "packageManager": "pnpm@9.15.0"
+  "packageManager": "pnpm@9.15.0",
+  "pnpm": {
+    "overrides": {
+      "esbuild-wasm": "0.27.7",
+      "@everruns/bashkit-wasm": "0.15.0"
+    }
+  }
 }
