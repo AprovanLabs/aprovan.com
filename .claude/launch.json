@@ -1,0 +1,14 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "home-web",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "APROVAN_ENV=off pnpm --filter @aprovan/home-web dev"
+      ],
+      "port": 4200
+    }
+  ]
+}

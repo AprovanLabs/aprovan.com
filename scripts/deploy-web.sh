@@ -55,7 +55,7 @@ awscli "$WEB_REGION" s3 sync "$DIST_DIR" "s3://$WEB_BUCKET/" \
   --content-type "text/html; charset=utf-8"
 
 # SPA shell copies for the pathname routes CloudFront rewrites to directories.
-for route in privacy-policy auth/callback; do
+for route in work privacy-policy auth/callback; do
   log "Publishing SPA shell at ${route}/"
   awscli "$WEB_REGION" s3 cp "$DIST_DIR/index.html" \
     "s3://$WEB_BUCKET/${route}/index.html" \
