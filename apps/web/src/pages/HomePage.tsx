@@ -8,7 +8,7 @@
 import { ArrowRight, Boxes, Github, KeyRound, Linkedin, Repeat } from "lucide-react";
 import { CodeSample } from "../components/CodeSample";
 import { CopyCommand } from "../components/CopyCommand";
-import { GITHUB_URL, SiteLayout } from "../components/SiteLayout";
+import { DISCUSSIONS_URL, GITHUB_URL, SiteLayout } from "../components/SiteLayout";
 import Folderol from "../components/Folderol";
 import logoText from "../resources/logo/logo-text.svg";
 
@@ -18,7 +18,14 @@ const INSTALL = "npx @aprovan/workspace start";
 // How it works — the mechanism, for a reader deciding whether the claim is real
 // ---------------------------------------------------------------------------
 
-const MECHANICS = [
+interface Mechanic {
+  title: string;
+  body: string;
+  footnote?: string;
+  icon: React.ReactNode;
+}
+
+const MECHANICS: Mechanic[] = [
   {
     title: "Generated, not hand-written",
     body: "2,566 API specs in the catalog, 56 generated into typed TypeScript packages — named types, JSDoc, and links straight to the vendor's own docs.",
@@ -27,6 +34,8 @@ const MECHANICS = [
   {
     title: "Credentials stay server-side",
     body: "The sandbox never holds a token. The model emits the call; the gateway resolves your workspace credential and injects it at dispatch. That's structural, not a policy.",
+    footnote:
+      "And you choose where they rest: AWS KMS envelope encryption, a local AES-256-GCM key, or plaintext for dev.",
     icon: <KeyRound className="size-5" />,
   },
   {
@@ -37,27 +46,42 @@ const MECHANICS = [
 ];
 
 // ---------------------------------------------------------------------------
-// Get started — three paths, ascending commitment
+// Install channels. Every command here is real and verified — do not add one
+// that has not been run from a clean machine.
 // ---------------------------------------------------------------------------
 
-const PATHS = [
+interface Channel {
+  label: string;
+  body: string;
+  command?: string;
+  cta?: { label: string; href: string };
+  note?: string;
+}
+
+const CHANNELS: Channel[] = [
   {
-    label: "Try it now",
-    command: null,
-    href: "/registry/",
-    body: "The playground, in your browser. Nothing to install.",
+    label: "Local CLI",
+    body: "The whole platform in one process — chat, apps, workflows, MCP, and the credential gateway. Persists to ~/.aprovan.",
+    command: INSTALL,
+    note: "Node 20+",
   },
   {
-    label: "Run it yourself",
-    command: INSTALL,
-    href: GITHUB_URL,
-    body: "The whole platform on your laptop — chat, apps, workflows, MCP, and the gateway in one process.",
+    label: "Docker",
+    body: "The same image we run in production, on your machine. Nothing to build.",
+    command: "docker run -p 4000:4000 ghcr.io/aprovanlabs/workspace",
+    note: "Public on GHCR — no login",
+  },
+  {
+    label: "Hosted",
+    body: "Our instance, nothing to install. Sign in and connect a provider.",
+    cta: { label: "Open the app", href: "/chat/" },
+    note: "Free while in preview",
   },
   {
     label: "Just the SDKs",
+    body: "The generated provider clients on their own, for an agent you have already built.",
     command: "npm i @utdk/clients",
-    href: "https://www.npmjs.com/package/@utdk/clients",
-    body: "The generated provider clients on their own, for an agent you've already built.",
+    cta: { label: "Browse all 56 providers", href: "/registry/" },
   },
 ];
 
@@ -99,7 +123,7 @@ export default function HomePage() {
                 Try the playground
                 <ArrowRight className="size-4" />
               </a>
-              <CopyCommand command={INSTALL} />
+              <CopyCommand className="w-auto" command={INSTALL} />
             </div>
             <a
               className="mt-4 inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
@@ -137,43 +161,57 @@ export default function HomePage() {
                 </span>
                 <h3 className="mt-4 text-lg font-semibold">{item.title}</h3>
                 <p className="mt-2 text-sm text-muted-foreground">{item.body}</p>
+                {item.footnote ? (
+                  <p className="mt-3 border-t pt-3 text-xs text-muted-foreground">
+                    {item.footnote}
+                  </p>
+                ) : null}
               </div>
             ))}
           </div>
         </div>
       </section>
 
-      {/* Get started */}
+      {/* Install channels */}
       <section className="py-20" id="get-started">
         <div className="mx-auto w-full max-w-6xl px-4">
           <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">
-            Get started
+            Run it your way
           </h2>
           <p className="mt-2 max-w-xl text-muted-foreground">
-            Free and self-hosted. Source available under MIT.
+            Same code on all four. Self-hosting is free and MIT — nothing is
+            held back for the hosted version.
           </p>
-          <div className="mt-10 grid gap-6 md:grid-cols-3">
-            {PATHS.map((path) => (
+          <div className="mt-10 grid gap-6 sm:grid-cols-2">
+            {CHANNELS.map((channel) => (
               <div
-                className="flex flex-col rounded-xl border bg-card p-6"
-                key={path.label}
+                className="flex min-w-0 flex-col rounded-xl border bg-card p-6"
+                key={channel.label}
               >
-                <h3 className="text-base font-semibold">{path.label}</h3>
+                <div className="flex items-center gap-2">
+                  <h3 className="text-base font-semibold">{channel.label}</h3>
+                  {channel.note ? (
+                    <span className="rounded-full border px-2 py-0.5 text-[0.6875rem] text-muted-foreground">
+                      {channel.note}
+                    </span>
+                  ) : null}
+                </div>
                 <p className="mt-2 flex-1 text-sm text-muted-foreground">
-                  {path.body}
+                  {channel.body}
                 </p>
-                <div className="mt-5">
-                  {path.command ? (
-                    <CopyCommand command={path.command} />
-                  ) : (
+                <div className="mt-5 flex min-w-0 flex-col items-start gap-3">
+                  {channel.command ? (
+                    <CopyCommand className="sm:text-xs" command={channel.command} />
+                  ) : null}
+                  {channel.cta ? (
                     <a
-                      className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
-                      href={path.href}
+                      className="inline-flex items-center gap-1.5 text-sm font-medium transition-colors hover:text-brand"
+                      href={channel.cta.href}
                     >
-                      Open the playground
+                      {channel.cta.label}
                       <ArrowRight className="size-4" />
                     </a>
-                  )}
+                  ) : null}
                 </div>
               </div>
             ))}
@@ -195,7 +233,7 @@ export default function HomePage() {
           <div className="flex flex-wrap gap-3 sm:ml-auto">
             <a
               className="inline-flex h-10 items-center gap-2 rounded-lg border px-4 text-sm font-medium transition-colors hover:bg-muted"
-              href={`${GITHUB_URL}/discussions`}
+              href={DISCUSSIONS_URL}
               rel="noreferrer"
               target="_blank"
             >

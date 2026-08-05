@@ -51,20 +51,26 @@ export function CopyCommand({
   return (
     <button
       aria-label={`Copy "${command}" to clipboard`}
-      className={`group inline-flex h-10 items-center gap-2 rounded-lg border bg-card px-3 font-mono text-xs transition-colors hover:bg-muted sm:text-sm ${className}`}
+      className={`group flex h-10 w-full max-w-full items-center gap-2 rounded-lg border bg-card px-3 text-left font-mono text-xs transition-colors hover:bg-muted sm:text-sm ${className}`}
       onClick={() => {
         void copyText(command).then((ok) => ok && setCopied(true));
       }}
       type="button"
     >
-      <span className="text-muted-foreground">$</span>
-      {command}
+      <span aria-hidden className="shrink-0 text-muted-foreground">
+        $
+      </span>
+      {/* The command scrolls inside its own track; the icon stays pinned so a
+          long command never pushes the affordance out of the card. */}
+      <span className="min-w-0 flex-1 overflow-x-auto whitespace-nowrap [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {command}
+      </span>
       {copied ? (
-        <Check aria-hidden className="size-3.5 text-brand" />
+        <Check aria-hidden className="size-3.5 shrink-0 text-brand" />
       ) : (
         <Copy
           aria-hidden
-          className="size-3.5 text-muted-foreground transition-colors group-hover:text-foreground"
+          className="size-3.5 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground"
         />
       )}
       <span aria-live="polite" className="sr-only">

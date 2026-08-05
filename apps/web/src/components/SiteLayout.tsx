@@ -6,7 +6,14 @@
 import { AppHeader, type AppNavLink } from "@aprovan/ui/shell";
 import { HeaderSession } from "./HeaderSession";
 
+/** Source for the registry/UTDK packages — what the launch points at. */
 export const GITHUB_URL = "https://github.com/AprovanLabs/registry";
+
+/**
+ * Discussions live on the product-host repo, not the registry repo — one
+ * inbox for the whole platform rather than one per package boundary.
+ */
+export const DISCUSSIONS_URL = "https://github.com/AprovanLabs/aprovan/discussions";
 
 function nav(current: string): AppNavLink[] {
   return [
