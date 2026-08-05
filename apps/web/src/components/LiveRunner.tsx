@@ -324,8 +324,14 @@ export function LiveRunner({ className = "" }: { className?: string }) {
       <RunnerBoundary>
         <Runner />
       </RunnerBoundary>
+      {/* This caption must describe what THIS page does, not the product. The
+          calls above are plain fetches from your browser to api.github.com —
+          they do not go through a sandbox or our gateway, so the old
+          "runs in a sandbox that never holds a token" line was false here. */}
       <figcaption className="mt-2 text-xs text-muted-foreground">
-        The model writes this. It runs in a sandbox that never holds a token.
+        Real calls to api.github.com, made from this page — anonymously, with no
+        token and nothing through our servers. In the product, the model writes
+        this and the gateway injects your credentials server-side.
       </figcaption>
     </figure>
   );
