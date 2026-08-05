@@ -10,21 +10,24 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@aprovan/native": "0.1.0",
+    "@aprovan/patchwork": "0.2.0",
     "@aprovan/ui": "^0.3.0",
     "lucide-react": "^0.525.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"
   },
   "devDependencies": {
+    "@aprovan/node": "^0.1.1",
+    "@tailwindcss/typography": "^0.5.16",
     "@tailwindcss/vite": "^4.1.11",
     "@types/react": "^19.1.8",
     "@types/react-dom": "^19.1.6",
     "@vitejs/plugin-react": "^4.6.0",
+    "esbuild-wasm": "0.27.7",
     "tailwindcss": "^4.1.11",
+    "tsx": "^4.19.2",
     "typescript": "^5.8.3",
-    "vite": "^7.0.0",
-    "@tailwindcss/typography": "^0.5.16",
-    "@aprovan/node": "^0.1.1",
-    "tsx": "^4.19.2"
+    "vite": "^7.0.0"
   }
 }

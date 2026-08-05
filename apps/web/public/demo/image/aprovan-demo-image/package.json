@@ -1,0 +1,23 @@
+{
+  "name": "aprovan-demo-image",
+  "version": "0.1.0",
+  "description": "Patchwork image for aprovan.com/demo: React from the host page, no CDN.",
+  "main": "./image.js",
+  "patchwork": {
+    "platform": "browser",
+    "esbuild": {
+      "target": "es2022",
+      "format": "esm",
+      "jsx": "transform",
+      "jsxFactory": "React.createElement",
+      "jsxFragment": "React.Fragment"
+    },
+    "framework": {
+      "globals": {
+        "react": "React",
+        "react-dom": "ReactDOM"
+      },
+      "preload": []
+    }
+  }
+}
