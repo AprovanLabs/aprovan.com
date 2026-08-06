@@ -54,9 +54,14 @@ export default function NoteEditor({ tools, dir, initialEntries, error }) {
   const [saveError, setSaveError] = useState(null);
   const [lastWrite, setLastWrite] = useState(null);
 
+  // Keyed on the contents, not the array identity: a host that rebuilds props
+  // on every render would otherwise loop through setState forever.
+  const seedKey = Array.isArray(initialEntries)
+    ? initialEntries.map((entry) => entry.path + ":" + entry.size).join("|")
+    : "";
   useEffect(() => {
     if (Array.isArray(initialEntries)) setEntries(initialEntries);
-  }, [initialEntries]);
+  }, [seedKey]);
 
   const refresh = useCallback(() => {
     if (!tools) {

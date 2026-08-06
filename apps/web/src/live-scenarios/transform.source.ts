@@ -80,13 +80,18 @@ export default function RankTable({ tools, file, rows, totals, error }) {
   const [status, setStatus] = useState("ready");
   const [readError, setReadError] = useState(null);
 
-  // Re-seed when the script hands down a fresh ranking.
+  // Re-seed when the script hands down a fresh ranking. Keyed on the contents
+  // rather than the array identity: a host that rebuilds props on every render
+  // would otherwise loop through setState forever.
+  const rowsKey = Array.isArray(rows)
+    ? rows.map((row) => row.name + ":" + row.stars).join("|")
+    : "";
   useEffect(() => {
     if (Array.isArray(rows)) {
       setTable(rows);
       setReadError(null);
     }
-  }, [rows]);
+  }, [rowsKey]);
 
   const reread = useCallback(() => {
     if (!tools) {
