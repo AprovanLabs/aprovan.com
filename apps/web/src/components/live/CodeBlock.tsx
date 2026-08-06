@@ -1,17 +1,18 @@
 /**
- * The hero code sample — the pitch, as code.
+ * The panel's code listings — the hero's code-block treatment, kept.
  *
- * Tokenised here rather than run through a highlighter: it is one fixed
- * snippet, and a syntax-highlighting dependency would cost more bundle than the
- * whole rest of this page. The palette is the same four colours the page has
- * always used (violet keywords, sky namespaces, amber calls, emerald strings),
- * with numbers and punctuation added because the snippet now has both.
+ * The tokeniser below is the one `<CodeSample>` shipped with at launch, moved
+ * here when the standalone snippet was folded into the Live panel's Script and
+ * Component tabs. It is hand-rolled rather than a highlighter dependency for
+ * the same reason it always was: this page shows a handful of short listings,
+ * and a syntax-highlighting package would cost more bundle than the whole rest
+ * of the hero. The palette is unchanged — violet keywords, sky namespaces,
+ * amber calls, emerald strings, orange numbers.
  *
- * This component is deliberately inert — no state, no effects, no network. It
- * renders on the first paint and stays put, which makes it the layer everything
- * else in <LiveRunner> degrades back to.
+ * The block is height-capped and scrolls in both axes inside its own box, so a
+ * long line of JSX cannot widen the grid track and scroll the whole document
+ * sideways on a phone.
  */
-import { REPORT_SOURCE } from "../lib/report";
 
 const KW = "text-violet-600 dark:text-violet-400";
 const NS = "text-sky-700 dark:text-sky-300";
@@ -121,13 +122,19 @@ export function highlight(source: string) {
   }));
 }
 
-export function CodeSample({ className = "" }: { className?: string }) {
+export function CodeBlock({
+  source,
+  className = "",
+}: {
+  source: string;
+  className?: string;
+}) {
   return (
     <pre
-      className={`overflow-x-auto rounded-xl border bg-muted/40 p-4 text-[0.75rem] leading-relaxed sm:p-5 sm:text-[0.8125rem] ${className}`}
+      className={`max-h-64 overflow-auto rounded-lg border bg-muted/40 p-3 text-[0.6875rem] leading-relaxed ${className}`}
     >
       <code className="font-mono">
-        {highlight(REPORT_SOURCE).map((token, index) =>
+        {highlight(source).map((token, index) =>
           token.className ? (
             <span className={token.className} key={index}>
               {token.text}

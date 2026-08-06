@@ -1,25 +1,26 @@
 /**
- * The /demo runtime: one real bashkit sandbox and the tool namespaces that
- * dispatch into it — all inside the visitor's tab.
+ * One bashkit sandbox, shared by every scenario for the life of the page.
  *
- * Everything here is the shipped product's own code. `@aprovan/native/bashkit`
- * is the driver the gateway runs for its credentialless sandbox default; it is
- * browser-safe because its only `node:*` imports sit behind a runtime check for
- * `process.versions.node`, so in a tab it takes the `initBashkit()` branch and
- * fetches the WebAssembly binary over HTTP. Nothing is stubbed: `ls -la` on this
- * page runs through the same interpreter that answers a workflow's
- * `sandbox.exec`.
+ * This is the /demo runtime, moved: `@aprovan/native/bashkit` is the driver the
+ * gateway runs for its credentialless sandbox default, and it is browser-safe
+ * because its only `node:*` imports sit behind a `process.versions.node` check,
+ * so in a tab it takes the `initBashkit()` branch and fetches the WebAssembly
+ * binary over HTTP. Nothing here is stubbed: `awk` on this page runs through the
+ * same interpreter that answers a workflow's `sandbox.exec`.
  *
- * The one host-side liberty is the `id` default. Every driver operation is keyed
- * by a sandbox id, which in production the workspace binds on the caller's
- * behalf; here the page owns exactly one sandbox, so the dispatcher fills the id
- * in when a call omits it. That is what lets the demo script read
- * `tools.sandbox.exec({ command })` instead of threading an opaque id through
- * every example.
+ * Import discipline matters more than usual. Only `@aprovan/native/bashkit` is
+ * ever imported — never the bare package or `/host`, whose `dist/host/executor.js`
+ * has top-level `node:child_process` and `node:fs` imports that a Vite browser
+ * build cannot resolve.
  *
- * The module is deliberately import-light at the top: the 6 MB interpreter is
- * behind the dynamic import in {@link loadRuntime}, so it never lands in the
- * initial bundle.
+ * Two lifetimes, deliberately separate:
+ *
+ *   - **The client** (and with it the 6 MB WASM binary) is fetched at most once
+ *     per page and never released; there is no way to un-download it and a
+ *     reset that re-paid for it would be a lie about what reset costs.
+ *   - **The sandbox instance** is what reset destroys and recreates. That is
+ *     the thing the panel's shared-state claim rests on: a file written by
+ *     scenario 2 is still there for scenario 4, and gone after reset.
  *
  * One packaging note lives here because there is nowhere better for it: the
  * root `pnpm.overrides` pin of `@everruns/bashkit-wasm` to 0.15.0 is
@@ -30,21 +31,20 @@
  * publishes a release that widens the range.
  */
 
-/** Working directory of the demo sandbox — also the terminal's prompt. */
+/** Working directory of the shared sandbox. */
 export const WORKDIR = "/work";
 
 type Client = Awaited<
   ReturnType<typeof import("@aprovan/native/bashkit").createBashkitClient>
 >;
 
-/** One entry of the filesystem pane's listing. */
+/** One entry of the Files tab's listing. */
 export interface FileEntry {
   path: string;
   size: number;
   hash: string;
 }
 
-/** What the terminal shows for one command. */
 export interface ExecOutput {
   exitCode: number;
   stdout: string;
@@ -52,29 +52,24 @@ export interface ExecOutput {
   durationMs: number;
 }
 
-/**
- * A tool call, flattened to the shape the proxy layers agree on: a namespace,
- * a dotted procedure, and one arguments object.
- */
-export type ToolDispatch = (
-  namespace: string,
-  procedure: string,
-  args: Record<string, unknown>,
-) => Promise<unknown>;
-
-export interface DemoRuntime {
+export interface LiveSandbox {
   /** The live sandbox id — shown in the UI so the visitor can see it is real. */
-  sandboxId: string;
-  /** Which bashkit build actually answered, for the "is this real" question. */
-  provider: string;
-  call: ToolDispatch;
-  exec(command: string): Promise<ExecOutput>;
+  id: string;
+  /** Bumped on every reset, so callers can tell one sandbox from the next. */
+  generation: number;
+  /** Dispatch one `namespace.procedure` into the interpreter. */
+  call(
+    namespace: string,
+    procedure: string,
+    args: Record<string, unknown>,
+  ): Promise<unknown>;
   listFiles(): Promise<FileEntry[]>;
   /** Fires after any call that could have changed the filesystem. */
   subscribe(listener: () => void): () => void;
+  destroy(): Promise<void>;
 }
 
-/** Procedures after which the filesystem pane must re-read. */
+/** Procedures after which a files listing must be re-read. */
 const MUTATIONS = new Set([
   "sandbox.exec",
   "sandbox.writeFile",
@@ -88,64 +83,88 @@ function quote(value: string): string {
   return `'${value.replace(/'/gu, `'\\''`)}'`;
 }
 
-let runtime: Promise<DemoRuntime> | undefined;
+let client: Promise<Client> | undefined;
+let sandbox: Promise<LiveSandbox> | undefined;
+let generation = 0;
+
+/** True once the interpreter binary has actually been fetched and started. */
+export function isInterpreterLoaded(): boolean {
+  return client !== undefined;
+}
 
 /**
- * Boot the interpreter and open the demo's sandbox. Idempotent, and reset on
- * failure so a flaky first load (a WASM fetch that lost the network, say) can
- * be retried by the error pane's button rather than poisoning the page.
+ * The shared sandbox, created on first use and reused after that.
+ *
+ * Idempotent, and reset on failure so a flaky first load (a WASM fetch that
+ * lost the network) can be retried rather than poisoning the page.
  */
-export function loadRuntime(): Promise<DemoRuntime> {
-  if (!runtime) {
-    runtime = boot().catch((error: unknown) => {
-      runtime = undefined;
+export function loadSandbox(): Promise<LiveSandbox> {
+  if (!sandbox) {
+    sandbox = boot().catch((error: unknown) => {
+      sandbox = undefined;
       throw error;
     });
   }
-  return runtime;
+  return sandbox;
 }
 
-async function boot(): Promise<DemoRuntime> {
-  const { createBashkitClient } = await import("@aprovan/native/bashkit");
-  const client = await createBashkitClient();
-  const instance = await client.create({
+/**
+ * Destroy the current sandbox so the next {@link loadSandbox} opens an empty
+ * one. The interpreter stays resident — see the lifetimes note above.
+ */
+export async function resetSandbox(): Promise<void> {
+  const pending = sandbox;
+  sandbox = undefined;
+  if (!pending) return;
+  // A boot that failed already cleared itself; swallowing here keeps reset
+  // from re-throwing a failure the panel has shown once.
+  await pending.then((live) => live.destroy()).catch(() => undefined);
+}
+
+async function boot(): Promise<LiveSandbox> {
+  if (!client) {
+    client = import("@aprovan/native/bashkit")
+      .then(({ createBashkitClient }) => createBashkitClient())
+      .catch((error: unknown) => {
+        client = undefined;
+        throw error;
+      });
+  }
+  const live = await client;
+  const instance = await live.create({
     workdir: WORKDIR,
     // The driver evicts on a lazy TTL sweep; a day is longer than any tab.
     ttlSeconds: 86_400,
   });
 
+  generation += 1;
   const listeners = new Set<() => void>();
   const notify = (): void => {
     for (const listener of listeners) listener();
   };
 
-  const call: ToolDispatch = async (namespace, procedure, args) => {
-    const handler = namespaces[namespace]?.[procedure];
-    if (!handler) {
-      throw new Error(`No such tool: ${namespace}.${procedure}`);
-    }
-    try {
-      return await handler(client, instance.id, args);
-    } finally {
-      if (MUTATIONS.has(`${namespace}.${procedure}`)) notify();
-    }
-  };
-
   return {
-    sandboxId: instance.id,
-    provider: `bashkit (${client.capabilities.hashes ? "sha256 manifests" : "no hashes"})`,
-    call,
-    async exec(command) {
-      const result = await client.exec({ id: instance.id, command });
-      notify();
-      return result;
+    id: instance.id,
+    generation,
+    async call(namespace, procedure, args) {
+      const handler = namespaces[namespace]?.[procedure];
+      if (!handler) throw new Error(`No such tool: ${namespace}.${procedure}`);
+      try {
+        return await handler(live, instance.id, args);
+      } finally {
+        if (MUTATIONS.has(`${namespace}.${procedure}`)) notify();
+      }
     },
-    async listFiles() {
-      return client.listFiles({ id: instance.id });
+    listFiles() {
+      return live.listFiles({ id: instance.id });
     },
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);
+    },
+    async destroy() {
+      listeners.clear();
+      await live.destroy({ id: instance.id });
     },
   };
 }
@@ -161,10 +180,11 @@ type Handler = (
 ) => Promise<unknown>;
 
 /**
- * `sandbox` is the `@utdk/sandbox` driver verbatim — the demo adds nothing but
- * the bound id. `vfs` is a real adapter written against the `@utdk/vfs` client
- * contract (read/write/delete/list/stat) over the same interpreter filesystem,
- * so a widget can hold a plain file API without knowing a sandbox exists.
+ * `sandbox` is the `@utdk/sandbox` driver verbatim — the panel adds nothing but
+ * the bound id, which in production the workspace binds on the caller's behalf.
+ * `vfs` is a real adapter written against the `@utdk/vfs` client contract
+ * (read/write/delete/list/stat) over the same interpreter filesystem, so a
+ * widget can hold a plain file API without knowing a sandbox exists.
  */
 const namespaces: Record<string, Record<string, Handler>> = {
   sandbox: {

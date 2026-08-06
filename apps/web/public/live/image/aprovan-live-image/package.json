@@ -1,7 +1,7 @@
 {
-  "name": "aprovan-demo-image",
+  "name": "aprovan-live-image",
   "version": "0.1.0",
-  "description": "Patchwork image for aprovan.com/demo: React from the host page, no CDN.",
+  "description": "Patchwork image for the aprovan.com Live panel: React from the host page, no CDN.",
   "main": "./image.js",
   "patchwork": {
     "platform": "browser",

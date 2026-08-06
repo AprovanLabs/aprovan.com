@@ -1,8 +1,8 @@
 /**
- * Setup half of the demo patchwork image.
+ * Setup half of the Live panel's patchwork image.
  *
  * Patchwork imports this file from `main` and calls `setup(container)` before a
- * widget mounts. All it does is install the stylesheet the demo widgets are
+ * widget mounts. All it does is install the stylesheet the scenario widgets are
  * written against — the real shadcn image does the same thing with Tailwind and
  * a theme block, an order of magnitude larger.
  *
@@ -11,7 +11,7 @@
  * why a mounted widget follows the site's light/dark theme for free.
  */
 
-const STYLE_ID = "aprovan-demo-image-theme";
+const STYLE_ID = "aprovan-live-image-theme";
 
 const CSS = `
 .patchwork-widget {

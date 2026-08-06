@@ -4,9 +4,8 @@
 #
 # The bucket (owned by core's WebStack) also hosts the chat and registry apps
 # under their own prefixes — the root sync explicitly protects those prefixes
-# from --delete. CloudFront's static rewrite maps /work/, /demo/,
-# /privacy-policy/ and /auth/callback/ to index.html copies published after the
-# sync.
+# from --delete. CloudFront's static rewrite maps /work/, /privacy-policy/ and
+# /auth/callback/ to index.html copies published after the sync.
 #
 # Usage:
 #   AWS_PROFILE=aprovan scripts/deploy-web.sh          # local
@@ -57,8 +56,9 @@ awscli "$WEB_REGION" s3 sync "$DIST_DIR" "s3://$WEB_BUCKET/" \
   --cache-control "public,max-age=0,must-revalidate" \
   --content-type "text/html; charset=utf-8"
 
-# /demo self-hosts two large WebAssembly binaries (the bash interpreter and the
-# esbuild compiler). Both loaders prefer `WebAssembly.instantiateStreaming`,
+# The homepage's Live panel self-hosts two large WebAssembly binaries (the bash
+# interpreter and the esbuild compiler), both loaded on demand rather than on
+# first paint. Both loaders prefer `WebAssembly.instantiateStreaming`,
 # which refuses anything not served as `application/wasm` — awscli's MIME guess
 # is not worth betting 20 MB of fallback path on. Fingerprinted like the rest of
 # the assets, so the immutable cache still applies.
@@ -70,7 +70,7 @@ awscli "$WEB_REGION" s3 sync "$DIST_DIR" "s3://$WEB_BUCKET/" \
   --content-type "application/wasm"
 
 # SPA shell copies for the pathname routes CloudFront rewrites to directories.
-for route in work demo privacy-policy auth/callback; do
+for route in work privacy-policy auth/callback; do
   log "Publishing SPA shell at ${route}/"
   awscli "$WEB_REGION" s3 cp "$DIST_DIR/index.html" \
     "s3://$WEB_BUCKET/${route}/index.html" \

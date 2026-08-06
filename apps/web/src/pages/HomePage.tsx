@@ -7,7 +7,7 @@
  */
 import { ArrowRight, Boxes, Github, KeyRound, Linkedin, Repeat } from "lucide-react";
 import { CopyCommand } from "../components/CopyCommand";
-import { LiveRunner } from "../components/LiveRunner";
+import { LivePanel } from "../components/live/LivePanel";
 import { DISCUSSIONS_URL, GITHUB_URL, SiteLayout } from "../components/SiteLayout";
 import Folderol from "../components/Folderol";
 import logoText from "../resources/logo/logo-text.svg";
@@ -103,7 +103,7 @@ export default function HomePage() {
       {/* Hero */}
       <section className="mx-auto w-full max-w-6xl px-4 pb-16 pt-10 sm:pt-14">
         {/* min-w-0 on both children: a grid item defaults to min-width:auto, so
-            the long code lines in <LiveRunner> would otherwise widen the track
+            the long code lines in <LivePanel> would otherwise widen the track
             past the viewport and scroll the whole page sideways on mobile. */}
         <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,32rem)] lg:items-center">
           <div className="min-w-0">
@@ -136,7 +136,7 @@ export default function HomePage() {
             </a>
           </div>
 
-          <LiveRunner className="min-w-0" />
+          <LivePanel className="min-w-0" />
         </div>
       </section>
 
