@@ -6,7 +6,7 @@
  * props and calls nothing. Pulling 13.5 MB of esbuild WebAssembly to draw a bar
  * chart from data the page already holds would blow the only hard budget this
  * page has, so the first result is drawn here — with `<LiveRunner>`'s own bar
- * chart, unchanged — and the Component tab offers to compile it for real.
+ * chart, unchanged — and the Source view offers to compile it for real.
  *
  * That is the line: the *data* is never invented, and the panel never says a
  * widget was compiled when it was not. Which renderer drew a bar is a fact

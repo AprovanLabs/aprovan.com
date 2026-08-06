@@ -116,30 +116,33 @@ type ResultView_ = "result" | "source";
  *     screen, and never under `prefers-reduced-motion`.
  *   - `"full"` — all four steps on a loop, entered only by an explicit click.
  *     That click is the gate: nothing in this panel fetches WebAssembly until a
- *     visitor asks for it, and the control says in words what pressing it
- *     downloads before they do.
+ *     visitor asks for it. The download is disclosed on the control's own
+ *     label and tooltip rather than in a paragraph under the panel — a
+ *     paragraph explains the 19 MB, it does not gate it, and the gate is the
+ *     part that matters.
  *   - `"off"` — any pointer interaction anywhere in the panel, per the original
  *     rule that the panel must never move out from under someone using it.
- *
- * A notice was the alternative to the click, and it loses: a notice explains
- * the 6.36 MB, it does not prevent it. So the panel does both — it gates on the
- * click *and* says what the click costs.
  */
 type Loop = "off" | "free" | "full";
 
 // ---------------------------------------------------------------------------
-// Failure copy — one honest sentence per way this can go wrong
+// Failure copy — what went wrong, and nothing else
+//
+// An error is the one place this panel still spends words, because a blank
+// result box does not say why it is blank. It says what failed; it does not
+// explain what the panel will do about it, which the next step demonstrates on
+// its own.
 // ---------------------------------------------------------------------------
 
 function describe(error: unknown): string {
   if (error instanceof RegistryError) {
     switch (error.kind) {
       case "rate_limit":
-        return "GitHub's anonymous rate limit (60/hr) is exhausted on your IP — the later steps run against whatever the sandbox already holds.";
+        return "GitHub's anonymous rate limit (60/hr) is exhausted for this IP.";
       case "not_found":
         return "GitHub returned 404 for that request.";
       case "network":
-        return "Couldn't reach api.github.com — you may be offline, or a network filter is blocking it.";
+        return "Couldn't reach api.github.com.";
       default:
         return error.message;
     }
@@ -208,7 +211,6 @@ export function LivePanel({ className = "" }: { className?: string }) {
   const [spans, setSpans] = useState<Span[]>([]);
   const [inputs, setInputs] = useState<Record<string, unknown>>({});
   const [logs, setLogs] = useState<string[]>([]);
-  const [note, setNote] = useState<string | null>(null);
   const [problems, setProblems] = useState<string[]>([]);
   const [mountFailure, setMountFailure] = useState<string | null>(null);
   const [compiled, setCompiled] = useState<{ bytes: number; ms: number } | null>(null);
@@ -222,11 +224,8 @@ export function LivePanel({ className = "" }: { className?: string }) {
   const [changed, setChanged] = useState<ReadonlySet<string>>(new Set());
   const [queued, setQueued] = useState<string[]>([]);
   const [generation, setGeneration] = useState(0);
-  const [warm, setWarm] = useState(false);
 
   const [loop, setLoop] = useState<Loop>("off");
-  /** The account this pass is running against — the reactive twin of `handleRef`. */
-  const [handle, setHandle] = useState<string>(LOOP_HANDLES[0] ?? "octocat");
   const [cycle, setCycle] = useState(0);
   const [floor, setFloor] = useState(0);
   const reduced = useReducedMotion();
@@ -240,7 +239,6 @@ export function LivePanel({ className = "" }: { className?: string }) {
   /** The props each scenario's widget was last given. */
   const propsById = useRef(new Map<string, Record<string, unknown>>());
   const logsById = useRef(new Map<string, string[]>());
-  const noteById = useRef(new Map<string, string>());
   /** Files a script declared but that no interpreter existed to write yet. */
   const declared = useRef(new Map<string, string>());
   /** Scenarios the visitor explicitly asked to compile for real. */
@@ -288,7 +286,6 @@ export function LivePanel({ className = "" }: { className?: string }) {
       if (!scenario) return;
       if (next) handleRef.current = next;
       const account = handleRef.current;
-      setHandle(account);
 
       abort.current?.abort();
       const controller = new AbortController();
@@ -356,7 +353,6 @@ export function LivePanel({ className = "" }: { className?: string }) {
           if (controller.signal.aborted) return;
           propsById.current.set(current.id, run.result.props ?? {});
           logsById.current.set(current.id, run.logs);
-          if (run.result.note) noteById.current.set(current.id, run.result.note);
           for (const [path, content] of Object.entries(run.result.files ?? {})) {
             declared.current.set(path, content);
           }
@@ -388,7 +384,6 @@ export function LivePanel({ className = "" }: { className?: string }) {
       const props = propsById.current.get(scenario.id) ?? {};
       setInputs(props);
       setLogs(logsById.current.get(scenario.id) ?? []);
-      setNote(noteById.current.get(scenario.id) ?? null);
       setProblems(trouble);
 
       // Compile when the scenario's widget makes its own tool calls (only the
@@ -506,7 +501,6 @@ export function LivePanel({ className = "" }: { className?: string }) {
     const attach = (): void => {
       if (attached || !live || !isInterpreterLoaded()) return;
       attached = true;
-      setWarm(true);
       setFilesState("booting");
       loadSandbox().then(
         (box) => {
@@ -566,13 +560,11 @@ export function LivePanel({ className = "" }: { className?: string }) {
     ran.current.clear();
     propsById.current.clear();
     logsById.current.clear();
-    noteById.current.clear();
     declared.current.clear();
     forced.current.clear();
     baseline.current.clear();
     filesRef.current = null;
     handleRef.current = LOOP_HANDLES[0] ?? "octocat";
-    setHandle(handleRef.current);
     resetResponseCache();
     setSpans([]);
     setFiles(null);
@@ -583,7 +575,6 @@ export function LivePanel({ className = "" }: { className?: string }) {
     setQueued([]);
     setCompiled(null);
     setMountFailure(null);
-    setNote(null);
     setProblems([]);
     setInputs({});
     setLogs([]);
@@ -666,12 +657,20 @@ export function LivePanel({ className = "" }: { className?: string }) {
         </div>
         <div className="ml-auto flex shrink-0 items-center gap-1">
           <button
+            // The 19 MB is the one fact a control can't demonstrate before it
+            // is pressed, so it lives on the control itself rather than in a
+            // paragraph underneath the panel.
             aria-label={
               loop === "full"
-                ? "Pause the loop"
-                : "Loop through all four steps — downloads WebAssembly"
+                ? "Pause"
+                : "Run all four steps (downloads 19 MB of WebAssembly)"
             }
             aria-pressed={loop === "full"}
+            title={
+              loop === "full"
+                ? "Pause"
+                : "Run all four steps — downloads 19 MB of WebAssembly"
+            }
             className={`inline-flex size-7 items-center justify-center rounded-md border transition-colors hover:border-brand hover:text-foreground ${
               loop === "full" ? "border-brand text-brand" : "text-muted-foreground"
             }`}
@@ -685,9 +684,10 @@ export function LivePanel({ className = "" }: { className?: string }) {
             )}
           </button>
           <button
-            aria-label="Reset the sandbox and start over"
+            aria-label="Reset the sandbox"
             className="inline-flex size-7 items-center justify-center rounded-md border text-muted-foreground transition-colors hover:border-brand hover:text-foreground"
             onClick={() => void reset()}
+            title="Reset the sandbox"
             type="button"
           >
             <RotateCcw aria-hidden className="size-3.5" />
@@ -708,51 +708,44 @@ export function LivePanel({ className = "" }: { className?: string }) {
         ) : null}
       </div>
 
-      <div className="flex min-w-0 flex-col gap-3 p-3 sm:p-4">
-        {/* The script. Permanently on screen, at the top, because "how does a
-            tool call actually work" is the question this panel exists to
-            answer and it cannot be answered from behind a disclosure. */}
-        {scenario ? (
-          <CodeBlock
-            activeLine={activeLine}
-            collapsedClass="max-h-56"
-            expandable
-            label={
-              <span className="flex min-w-0 items-center gap-1.5">
-                <Code2 aria-hidden className="size-3 shrink-0" />
-                <span className="truncate">
-                  Step {index + 1} — the script that is running
+      {/* Two columns on a wide screen: what the step does on the left, what it
+          did on the right. The telemetry column is the evidence for the other
+          one, so they belong side by side rather than a scroll apart. Below
+          `lg` the grid collapses to the original single column. */}
+      <div className="grid min-w-0 gap-3 p-3 sm:p-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] lg:items-start lg:gap-4">
+        <div className="flex min-w-0 flex-col gap-3">
+          {/* The script. Permanently on screen, at the top, because "how does a
+              tool call actually work" is the question this panel exists to
+              answer and it cannot be answered from behind a disclosure. */}
+          {scenario ? (
+            <CodeBlock
+              activeLine={activeLine}
+              label={
+                <span className="flex min-w-0 items-center gap-1.5">
+                  <Code2 aria-hidden className="size-3 shrink-0" />
+                  <span className="truncate">
+                    Step {index + 1} · {scenario.title}
+                  </span>
                 </span>
-              </span>
-            }
-            source={scenario.scriptSource}
-            trailing={
-              <span className="hidden shrink-0 items-center gap-1 sm:inline-flex">
-                <span className="rounded-[2px] bg-brand/15 px-1 font-mono font-semibold text-sky-700 dark:text-sky-300">
-                  tools.*
-                </span>
-                <span>= a real call</span>
-              </span>
-            }
-          />
-        ) : null}
+              }
+              source={scenario.scriptSource}
+            />
+          ) : null}
 
-        {logs.length > 0 ? (
-          <div className="min-w-0 overflow-auto rounded-lg border bg-muted/40 p-2.5 font-mono text-[0.6875rem] leading-6">
-            {logs.map((line, position) => (
-              <div className="whitespace-pre-wrap break-words" key={`${line}-${position}`}>
-                <span className="select-none text-muted-foreground/60">{"> "}</span>
-                {line}
-              </div>
-            ))}
-          </div>
-        ) : null}
+          {logs.length > 0 ? (
+            <div className="min-w-0 overflow-auto rounded-lg border bg-muted/40 p-2.5 font-mono text-[0.6875rem] leading-6">
+              {logs.map((line, position) => (
+                <div
+                  className="whitespace-pre-wrap break-words"
+                  key={`${line}-${position}`}
+                >
+                  <span className="select-none text-muted-foreground/60">{"> "}</span>
+                  {line}
+                </div>
+              ))}
+            </div>
+          ) : null}
 
-        {/* What this step is. The paths get their own row rather than sharing
-            one with the sentence: two `/work/…` chips are wide enough to squeeze
-            the prose down to one word per line at 375px. */}
-        <div className="min-w-0 space-y-1.5">
-          <p className="text-xs text-muted-foreground">{scenario?.oneLiner ?? ""}</p>
           {scenario && scenario.produces.length > 0 ? (
             <div className="flex min-w-0 flex-wrap gap-1">
               {scenario.produces.map((path) => (
@@ -765,56 +758,51 @@ export function LivePanel({ className = "" }: { className?: string }) {
               ))}
             </div>
           ) : null}
-        </div>
 
-        {/* Result — the hero of the panel, with its source one click away */}
-        <div className="min-w-0 overflow-hidden rounded-lg border bg-muted/30">
-          <div className="flex min-w-0 items-center gap-2 border-b bg-muted/60 px-2.5 py-1 text-[0.6875rem] text-muted-foreground">
-            <SquarePlay aria-hidden className="size-3 shrink-0" />
-            <span className="min-w-0 truncate">
-              {compiled
-                ? `Compiled in this tab — ${compiled.bytes.toLocaleString()} bytes of ESM in ${compiled.ms} ms`
-                : "Rendered by the page — this step's component makes no calls"}
-            </span>
-            <span className="ml-auto flex shrink-0 rounded-md border p-px">
-              {(["result", "source"] as const).map((name) => (
-                <button
-                  aria-pressed={view === name}
-                  className={`rounded-[3px] px-1.5 py-0.5 capitalize transition-colors ${
-                    view === name
-                      ? "bg-brand/15 font-medium text-brand"
-                      : "hover:text-foreground"
-                  }`}
-                  key={name}
-                  onClick={() => setView(name)}
-                  type="button"
-                >
-                  {name}
-                </button>
-              ))}
-            </span>
-          </div>
-
-          <div className="min-w-0 p-3">
-            {/* Never unmounted: patchwork owns the host subtree, and toggling
-                the view must not destroy a mounted widget's state. */}
-            <div className={view === "source" ? "hidden" : "min-h-40 min-w-0"}>
-              <div className="min-w-0" ref={host} />
-              {compiled ? null : <ResultView pending={running} props={inputs} />}
+          {/* Result — the hero of the panel, with its source one click away */}
+          <div className="min-w-0 overflow-hidden rounded-lg border bg-muted/30">
+            <div className="flex min-w-0 items-center gap-2 border-b bg-muted/60 px-2.5 py-1 text-[0.6875rem] text-muted-foreground">
+              <SquarePlay aria-hidden className="size-3 shrink-0" />
+              {/* Measured, not asserted: the byte count and the milliseconds
+                  are this tab's, and they are the whole claim. */}
+              <span className="min-w-0 truncate tabular-nums">
+                {compiled
+                  ? `${compiled.bytes.toLocaleString()} B · ${compiled.ms} ms`
+                  : "Not compiled"}
+              </span>
+              <span className="ml-auto flex shrink-0 rounded-md border p-px">
+                {(["result", "source"] as const).map((name) => (
+                  <button
+                    aria-pressed={view === name}
+                    className={`rounded-[3px] px-1.5 py-0.5 capitalize transition-colors ${
+                      view === name
+                        ? "bg-brand/15 font-medium text-brand"
+                        : "hover:text-foreground"
+                    }`}
+                    key={name}
+                    onClick={() => setView(name)}
+                    type="button"
+                  >
+                    {name}
+                  </button>
+                ))}
+              </span>
             </div>
 
-            {view === "source" && scenario ? (
-              <div className="min-w-0">
-                <CodeBlock expandable source={scenario.widgetSource} />
-                {compiled ? null : (
-                  <div className="mt-2 flex min-w-0 flex-col items-start gap-2 sm:flex-row sm:items-center">
-                    <p className="min-w-0 text-[0.6875rem] text-muted-foreground sm:flex-1">
-                      Not compiled. This step's component is a pure function of its
-                      props, so the page draws the result — compiling it for real
-                      means fetching 13.5 MB of WebAssembly.
-                    </p>
+            <div className="min-w-0 p-3">
+              {/* Never unmounted: patchwork owns the host subtree, and toggling
+                  the view must not destroy a mounted widget's state. */}
+              <div className={view === "source" ? "hidden" : "min-h-40 min-w-0"}>
+                <div className="min-w-0" ref={host} />
+                {compiled ? null : <ResultView pending={running} props={inputs} />}
+              </div>
+
+              {view === "source" && scenario ? (
+                <div className="min-w-0">
+                  <CodeBlock source={scenario.widgetSource} />
+                  {compiled ? null : (
                     <button
-                      className="shrink-0 rounded-md border px-2.5 py-1 text-[0.6875rem] font-medium transition-colors hover:border-brand disabled:opacity-50"
+                      className="mt-2 shrink-0 rounded-md border px-2.5 py-1 text-[0.6875rem] font-medium transition-colors hover:border-brand disabled:opacity-50"
                       disabled={running}
                       onClick={() => {
                         forced.current.add(scenario.id);
@@ -822,61 +810,56 @@ export function LivePanel({ className = "" }: { className?: string }) {
                       }}
                       type="button"
                     >
-                      Compile and mount it for real
+                      Compile it (13.5 MB)
                     </button>
-                  </div>
-                )}
-              </div>
-            ) : null}
+                  )}
+                </div>
+              ) : null}
+            </div>
           </div>
+
+          {mountFailure ? (
+            <p className="flex min-w-0 items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/10 p-2.5 text-xs">
+              <AlertTriangle
+                aria-hidden
+                className="mt-px size-3.5 shrink-0 text-destructive"
+              />
+              <span className="min-w-0">{mountFailure}</span>
+            </p>
+          ) : null}
+
+          {problems.map((problem) => (
+            <p className="min-w-0 text-[0.6875rem] text-muted-foreground" key={problem}>
+              {problem}
+            </p>
+          ))}
         </div>
 
-        {mountFailure ? (
-          <p className="flex min-w-0 items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/10 p-2.5 text-xs">
-            <AlertTriangle aria-hidden className="mt-px size-3.5 shrink-0 text-destructive" />
-            <span className="min-w-0">{mountFailure}</span>
-          </p>
-        ) : null}
+        {/* The evidence column: what was called, and what is on disk. Both are
+            fixtures of the panel — they never appear or disappear, so the
+            layout does not jump between steps. */}
+        <div className="flex min-w-0 flex-col gap-3">
+          <SpanRail spans={spans} />
 
-        {problems.map((problem) => (
-          <p className="min-w-0 text-[0.6875rem] text-muted-foreground" key={problem}>
-            {problem}
-          </p>
-        ))}
+          <FileView
+            changed={changed}
+            error={filesError}
+            files={files}
+            queued={queued}
+            sandboxId={sandboxId}
+            state={filesState}
+          />
 
-        <SpanRail spans={spans} />
-        {note ? (
-          <p className="-mt-1 text-[0.6875rem] text-muted-foreground">{note}</p>
-        ) : null}
-
-        {/* The sandbox, always on screen — watching files appear is the whole
-            claim that these four steps share one dataset. */}
-        <FileView
-          changed={changed}
-          error={filesError}
-          files={files}
-          queued={queued}
-          sandboxId={sandboxId}
-          state={filesState}
-        />
-
-        <p className="text-[0.6875rem] text-muted-foreground">
-          {loop === "full"
-            ? `Looping all four steps, one account per pass (${handle} now) — press pause, or touch anything, to stop.`
-            : loop === "free"
-              ? `Looping step 1 with a new account each pass (${handle} now). Press play to run all four — the bash step fetches a 6 MB WebAssembly interpreter and the first compiled component 13.5 MB more. Nothing is downloaded until you ask.`
-              : warm
-                ? "Press play to loop all four steps again."
-                : "Press play to run all four steps on a loop — the bash step fetches a 6 MB WebAssembly interpreter and the first compiled component 13.5 MB more. Nothing is downloaded until you ask."}
-        </p>
-
-        <p className="text-[0.6875rem] text-muted-foreground">
-          Real anonymous calls to api.github.com and a real bash interpreter, both in
-          this tab — no sign-in, no token, nothing through our servers.
-          {rateLimit
-            ? ` ${rateLimit.remaining} of ${rateLimit.limit} anonymous GitHub requests left on your IP this hour; repeats within this tab are answered from cache and marked on the rail.`
-            : ""}
-        </p>
+          {/* The one number the panel cannot show by doing: what is left of an
+              anonymous visitor's hourly budget. It explains a 403 before it
+              happens and is silent until GitHub has answered once. */}
+          {rateLimit ? (
+            <p className="text-[0.6875rem] tabular-nums text-muted-foreground">
+              github.com · {rateLimit.remaining}/{rateLimit.limit} anonymous requests
+              left this hour
+            </p>
+          ) : null}
+        </div>
       </div>
     </div>
   );

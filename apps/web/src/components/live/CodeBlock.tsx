@@ -27,10 +27,12 @@
  *
  * The block is height-capped and scrolls in both axes inside its own box, so a
  * long line of JSX cannot widen the grid track and scroll the whole document
- * sideways on a phone.
+ * sideways on a phone. The cap is fixed — there is no expander, because the box
+ * scrolls and a control that only trades one scrollbar for another is one more
+ * thing to explain. `tabIndex={0}` is what keeps that scroll region reachable
+ * without a pointer; it holds no focus of its own, so nothing is trapped.
  */
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { ChevronDown } from "lucide-react";
+import { useEffect, useRef, type ReactNode } from "react";
 
 const KW = "text-violet-600 dark:text-violet-400";
 const NS = "text-sky-700 dark:text-sky-300";
@@ -316,28 +318,19 @@ export function CodeBlock({
   source,
   className = "",
   activeLine = null,
-  collapsedClass = "max-h-40",
-  expandedClass = "max-h-[26rem]",
-  expandable = false,
+  maxClass = "max-h-56",
   label,
-  trailing,
 }: {
   source: string;
   className?: string;
   activeLine?: number | null;
-  collapsedClass?: string;
-  expandedClass?: string;
-  expandable?: boolean;
-  /** Rendered at the left of the header strip. Omit for a bare block. */
+  /** The height cap on the scroll box. */
+  maxClass?: string;
+  /** Rendered in the header strip. Omit for a bare block. */
   label?: ReactNode;
-  /** Rendered at the right of the header strip. */
-  trailing?: ReactNode;
 }) {
-  const [expanded, setExpanded] = useState(false);
-  const id = useId();
   const box = useRef<HTMLPreElement>(null);
   const rows = highlightLines(source);
-  const cap = expanded ? expandedClass : collapsedClass;
 
   // Follow the executing line. The block is height-capped, so on the longer
   // sources the highlighted row is usually below the fold — a highlight nobody
@@ -359,13 +352,13 @@ export function CodeBlock({
       top: Math.max(0, offset - node.clientHeight / 2 + row.clientHeight / 2),
       behavior: "auto",
     });
-  }, [activeLine, expanded]);
+  }, [activeLine]);
 
   const listing = (
     <pre
-      className={`${cap} min-w-0 overflow-auto bg-muted/40 p-2.5 text-[0.6875rem] leading-5`}
-      id={id}
+      className={`${maxClass} min-w-0 overflow-auto bg-muted/40 p-2.5 text-[0.6875rem] leading-5 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset`}
       ref={box}
+      tabIndex={0}
     >
       <code className="block font-mono">
         {rows.map((pieces, index) => (
@@ -380,37 +373,13 @@ export function CodeBlock({
     </pre>
   );
 
-  if (!label && !trailing && !expandable) {
-    return (
-      <div className={`min-w-0 overflow-hidden rounded-lg border ${className}`}>
-        {listing}
-      </div>
-    );
-  }
-
   return (
     <div className={`min-w-0 overflow-hidden rounded-lg border ${className}`}>
-      <div className="flex min-w-0 items-center gap-2 border-b bg-muted/60 px-2.5 py-1 text-[0.6875rem] text-muted-foreground">
-        <span className="min-w-0 truncate">{label}</span>
-        <span className="ml-auto flex shrink-0 items-center gap-2">
-          {trailing}
-          {expandable ? (
-            <button
-              aria-controls={id}
-              aria-expanded={expanded}
-              className="inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 transition-colors hover:border-brand hover:text-foreground"
-              onClick={() => setExpanded((value) => !value)}
-              type="button"
-            >
-              <ChevronDown
-                aria-hidden
-                className={`size-3 transition-transform ${expanded ? "rotate-180" : ""}`}
-              />
-              {expanded ? "Less" : "More"}
-            </button>
-          ) : null}
-        </span>
-      </div>
+      {label ? (
+        <div className="flex min-w-0 items-center gap-2 border-b bg-muted/60 px-2.5 py-1 text-[0.6875rem] text-muted-foreground">
+          <span className="min-w-0 truncate">{label}</span>
+        </div>
+      ) : null}
       {listing}
     </div>
   );

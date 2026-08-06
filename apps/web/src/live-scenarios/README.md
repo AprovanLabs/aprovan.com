@@ -154,7 +154,6 @@ unaffected.
 interface ScenarioResult {
   props?: Record<string, unknown>;   // widget props for this scenario
   files?: Record<string, string>;    // sandbox-relative path -> UTF-8 body
-  note?: string;                     // one sentence, shown beside the span rail
 }
 ```
 
@@ -166,18 +165,18 @@ must inject `tools` itself — no script returns it.
 **A script that throws is not a dead end.** The panel catches, and mounts the
 scenario's widget with `{ tools, ...lastKnownProps, error: message }`. All four
 widget sources accept `props.error` and render it as content — a bordered block
-naming what failed and what that means for the later steps. Nothing renders a
-plausible-looking result out of data that did not arrive.
+naming what failed. Nothing renders a plausible-looking result out of data
+that did not arrive.
 
 The concrete degradation paths these sources are written for:
 
 - **GitHub rate-limits (403, 60/hr anonymous).** Scenario 1's script rejects;
-  its chart says GitHub did not answer and that `/work/repos.json` was not
-  written. Scenarios 2–4 still run against whatever the sandbox already holds
-  from an earlier click or an earlier visit — the sandbox outlives every
-  scenario. If the sandbox is genuinely empty, step 2 throws "No
-  `/work/repos.json` to rank yet — run step 1 first" and steps 3–4 say which
-  step produces the file they are missing, per section.
+  its chart says GitHub did not answer. Scenarios 2–4 still run against
+  whatever the sandbox already holds from an earlier click or an earlier visit
+  — the sandbox outlives every scenario. If the sandbox is genuinely empty,
+  step 2 throws "No `/work/repos.json` to rank yet — run step 1 first" and
+  steps 3–4 mark the file they are missing as not in the sandbox, per
+  section.
 - **The interpreter fails to load.** Scenario 1 is unaffected
   (`needsInterpreter: false`). Scenarios 2–4 surface the boot error through the
   same `props.error` path.
@@ -190,7 +189,7 @@ There is no callback prop and no message channel. A widget that wants fresh data
 **calls the tools proxy again itself** — that is the whole point of scenarios 3
 and 4 — and the panel observes the new spans on the rail:
 
-- widget 2 has a *Re-read from the sandbox* button → `tools.vfs.read`;
+- widget 2 has a *Re-read* button → `tools.vfs.read`;
 - widget 3's form → `tools.vfs.write` then `tools.vfs.list`, and a *Re-list*
   button;
 - widget 4 reads three files on mount and re-reads when `props.files` changes.

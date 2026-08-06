@@ -100,44 +100,48 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Hero */}
-      <section className="mx-auto w-full max-w-6xl px-4 pb-16 pt-10 sm:pt-14">
-        {/* min-w-0 on both children: a grid item defaults to min-width:auto, so
-            the long code lines in <LivePanel> would otherwise widen the track
-            past the viewport and scroll the whole page sideways on mobile. */}
-        <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,32rem)] lg:items-center">
-          <div className="min-w-0">
-            <h1 className="max-w-2xl text-4xl font-semibold tracking-tight sm:text-6xl">
-              Every API is an SDK.
-            </h1>
-            <p className="mt-6 max-w-xl text-lg text-muted-foreground">
-              Your agent writes code, not tool calls. 56 providers, 10,329
-              operations, generated into typed TypeScript. Credentials never
-              leave your gateway.
-            </p>
-            <div className="mt-8 flex flex-wrap items-center gap-3">
-              <a
-                className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
-                href="/registry/"
-              >
-                Try the playground
-                <ArrowRight className="size-4" />
-              </a>
-              <CopyCommand className="w-auto" command={INSTALL} />
-            </div>
+      {/* Hero — headline, subhead and CTAs as one block. The Live panel used to
+          sit in a 32rem column beside it, which read as an illustration pinned
+          to the headline and left the panel cramped. It now gets the full
+          measure below, where it is the thing on the page rather than a margin
+          note next to it. */}
+      <section className="mx-auto w-full max-w-6xl px-4 pt-10 sm:pt-14">
+        <div className="min-w-0 max-w-3xl">
+          <h1 className="text-4xl font-semibold tracking-tight sm:text-6xl">
+            Every API is an SDK.
+          </h1>
+          <p className="mt-6 max-w-xl text-lg text-muted-foreground">
+            Your agent writes code, not tool calls. 56 providers, 10,329
+            operations, generated into typed TypeScript. Credentials never leave
+            your gateway.
+          </p>
+          <div className="mt-8 flex flex-wrap items-center gap-3">
             <a
-              className="mt-4 inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
-              href={GITHUB_URL}
-              rel="noreferrer"
-              target="_blank"
+              className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+              href="/registry/"
             >
-              <Github className="size-4" />
-              View on GitHub
+              Try the playground
+              <ArrowRight className="size-4" />
             </a>
+            <CopyCommand className="w-auto" command={INSTALL} />
           </div>
-
-          <LivePanel className="min-w-0" />
+          <a
+            className="mt-4 inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+            href={GITHUB_URL}
+            rel="noreferrer"
+            target="_blank"
+          >
+            <Github className="size-4" />
+            View on GitHub
+          </a>
         </div>
+      </section>
+
+      {/* The Live panel, full measure. `min-w-0` is load-bearing: the long code
+          lines inside it would otherwise widen the container past the viewport
+          and scroll the whole document sideways on a phone. */}
+      <section className="mx-auto w-full max-w-6xl px-4 pb-16 pt-10 sm:pt-12">
+        <LivePanel className="min-w-0" />
       </section>
 
       {/* How it works */}

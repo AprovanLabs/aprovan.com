@@ -69,14 +69,14 @@ export const TRANSFORM_SCRIPT_SOURCE = `export default async function main({ use
       totals: { repos: Number(repoCount), stars: Number(starTotal) },
       passes,
     },
-    note: \`/work/top.csv — \${repoCount} rows, \${starTotal} stars; /work/runs.csv now has \${passes} line(s)\`,
   };
 }`;
 
 export const TRANSFORM_WIDGET_SOURCE = `
 // Table of the ranking awk produced. Seeded from props, but the "Re-read"
 // button goes back to the file through tools.vfs.read — same table, re-parsed
-// from bytes that are sitting in the sandbox right now.
+// from bytes that are sitting in the sandbox right now. The re-read is the
+// demonstration; the widget does not narrate it, the span rail does.
 //
 // Contract assumed (see live-scenarios/README.md):
 //   props.tools.vfs.read({ path }) -> { content, size, ... }
@@ -107,7 +107,7 @@ export default function RankTable({ tools, file, rows, totals, passes, error }) 
 
   const reread = useCallback(() => {
     if (!tools) {
-      setReadError("The panel did not pass a tools proxy, so the file cannot be re-read.");
+      setReadError("No tools proxy was passed to this widget.");
       return;
     }
     setStatus("reading");
@@ -144,7 +144,7 @@ export default function RankTable({ tools, file, rows, totals, passes, error }) 
           disabled={status === "reading"}
           className="rounded-lg border px-2 py-1 text-xs transition-colors hover:border-brand disabled:opacity-60"
         >
-          {status === "reading" ? "Reading…" : "Re-read from the sandbox"}
+          {status === "reading" ? "Reading…" : "Re-read"}
         </button>
       </div>
 
@@ -167,8 +167,7 @@ export default function RankTable({ tools, file, rows, totals, passes, error }) 
 
       {!error && table !== null && table.length === 0 ? (
         <p className="mt-3 text-sm text-muted-foreground">
-          <span className="font-mono">/work/{path}</span> is empty — awk found no rows to
-          rank.
+          <span className="font-mono">/work/{path}</span> is empty.
         </p>
       ) : null}
 
@@ -208,16 +207,14 @@ export default function RankTable({ tools, file, rows, totals, passes, error }) 
       {totals ? (
         <p className="mt-3 text-xs text-muted-foreground">
           <span className="text-brand">{totals.repos}</span> repos,{" "}
-          <span className="text-brand">{totals.stars}</span> stars — summed by awk, not by
-          this component.
-        </p>
-      ) : null}
-
-      {Number(passes) > 0 ? (
-        <p className="mt-1 text-xs text-muted-foreground">
-          <span className="font-mono">/work/runs.csv</span> holds{" "}
-          <span className="text-brand">{Number(passes)}</span> line(s) — one appended per
-          pass, so it grows for as long as this panel keeps running.
+          <span className="text-brand">{totals.stars}</span> stars
+          {Number(passes) > 0 ? (
+            <span>
+              {" · "}
+              <span className="font-mono">/work/runs.csv</span>{" "}
+              <span className="text-brand">{Number(passes)}</span> line(s)
+            </span>
+          ) : null}
         </p>
       ) : null}
     </div>

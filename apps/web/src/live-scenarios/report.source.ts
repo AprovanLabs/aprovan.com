@@ -7,10 +7,10 @@
  * and composes them into one view. Those reads are the follow-up widget calls
  * the scenario exists to demonstrate.
  *
- * Every section is independent: a section whose file is missing says which step
- * produces it, and a section whose read fails prints the failure. A rate-limited
- * step 1 therefore degrades to "repos.json was never written", not to a blank
- * panel and not to invented numbers.
+ * Every section is independent: a section whose file is missing says so in two
+ * words, and a section whose read fails prints the failure. A rate-limited step
+ * 1 therefore degrades to a section marked missing, not to a blank panel and
+ * not to invented numbers.
  */
 
 export const REPORT_SCRIPT_SOURCE = `export default async function main() {
@@ -26,9 +26,6 @@ export const REPORT_SCRIPT_SOURCE = `export default async function main() {
 
   return {
     props: { files },
-    note: files.length
-      ? "Reading " + files.length + " file(s) back out of the sandbox."
-      : "The sandbox is empty — run step 1 first.",
   };
 }`;
 
@@ -60,7 +57,7 @@ export default function RunReport({ tools, files, error }) {
 
   useEffect(() => {
     if (!tools) {
-      setProblems(["The panel did not pass a tools proxy, so nothing could be read."]);
+      setProblems(["No tools proxy was passed to this widget."]);
       setPhase("ready");
       return undefined;
     }
@@ -157,10 +154,8 @@ export default function RunReport({ tools, files, error }) {
     </section>
   );
 
-  const missing = (step) => (
-    <p className="text-sm text-muted-foreground">
-      Not in the sandbox yet — step {step} produces it.
-    </p>
+  const missing = () => (
+    <p className="text-sm text-muted-foreground">Not in the sandbox yet.</p>
   );
 
   return (
@@ -188,7 +183,7 @@ export default function RunReport({ tools, files, error }) {
           "Fetched",
           "/work/repos.json",
           repos === null ? (
-            missing(1)
+            missing()
           ) : (
             <p className="text-sm text-muted-foreground">
               <span className="text-brand">{repos.length}</span> repos, top one{" "}
@@ -204,7 +199,7 @@ export default function RunReport({ tools, files, error }) {
           "Ranked by awk",
           "/work/top.csv",
           top === null ? (
-            missing(2)
+            missing()
           ) : (
             <div className="min-w-0">
               <p className="text-sm text-muted-foreground">
@@ -230,7 +225,7 @@ export default function RunReport({ tools, files, error }) {
           "Every pass, appended",
           "/work/runs.csv",
           runs === null ? (
-            missing(2)
+            missing()
           ) : (
             <div className="min-w-0">
               <p className="text-sm text-muted-foreground">
@@ -249,7 +244,7 @@ export default function RunReport({ tools, files, error }) {
           "Your note",
           "/work/notes/",
           note === null ? (
-            missing(3)
+            missing()
           ) : (
             <div className="min-w-0">
               <p className="text-sm text-muted-foreground">
@@ -273,11 +268,6 @@ export default function RunReport({ tools, files, error }) {
           ))}
         </ul>
       ) : null}
-
-      <p className="mt-3 text-xs text-muted-foreground">
-        Every number above came out of a file an earlier step wrote. Nothing on this panel
-        is a fixture.
-      </p>
     </div>
   );
 }

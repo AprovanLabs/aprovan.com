@@ -37,7 +37,6 @@ export const EDIT_SCRIPT_SOURCE = `export default async function main({ username
 
   return {
     props: { dir: "notes", initialEntries: entries, username: who },
-    note: "The script left one note for this pass; every call after it comes from the form.",
   };
 }`;
 
@@ -80,7 +79,7 @@ export default function NoteEditor({ tools, dir, initialEntries, error }) {
 
   const refresh = useCallback(() => {
     if (!tools) {
-      setListError("The panel did not pass a tools proxy, so the directory cannot be listed.");
+      setListError("No tools proxy was passed to this widget.");
       return Promise.resolve();
     }
     setListing(true);
@@ -195,9 +194,7 @@ export default function NoteEditor({ tools, dir, initialEntries, error }) {
         ) : null}
 
         {entries !== null && entries.length === 0 ? (
-          <p className="mt-2 text-sm text-muted-foreground">
-            No notes yet — the file you write will show up here, and step 4 will read it.
-          </p>
+          <p className="mt-2 text-sm text-muted-foreground">No notes yet.</p>
         ) : null}
 
         {entries !== null && entries.length > 0 ? (
@@ -217,11 +214,6 @@ export default function NoteEditor({ tools, dir, initialEntries, error }) {
             ))}
           </ul>
         ) : null}
-
-        <p className="mt-2 text-xs text-muted-foreground">
-          Two writers, one directory: the step's script leaves one note per pass, and the
-          form above writes whatever you type. Step 4 reads both back.
-        </p>
       </div>
     </div>
   );

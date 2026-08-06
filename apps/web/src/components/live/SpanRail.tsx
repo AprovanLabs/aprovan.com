@@ -49,7 +49,7 @@ function SpanRow({ span }: { span: Span }) {
       {span.cached ? (
         <span
           className="shrink-0 rounded-sm bg-muted px-1 text-[0.625rem] font-medium text-muted-foreground"
-          title="Answered from this tab's response cache — GitHub was called once for these arguments."
+          title="Answered from this tab's response cache"
         >
           cached
         </span>
@@ -76,7 +76,6 @@ function SpanRow({ span }: { span: Span }) {
  * layout jump on every scenario change.
  */
 export function SpanRail({ spans }: { spans: readonly Span[] }) {
-  const widgetCalls = spans.filter((span) => span.origin === "widget").length;
   const scrollback = useRef<HTMLDivElement>(null);
 
   // The rail accumulates for the whole session, so by scenario 4 the newest
@@ -89,16 +88,20 @@ export function SpanRail({ spans }: { spans: readonly Span[] }) {
 
   return (
     <div className="min-w-0">
-      <div className="flex items-baseline justify-between gap-2 text-[0.6875rem] text-muted-foreground">
-        <span className="font-medium">Calls</span>
-        {widgetCalls > 0 ? (
-          <span className="flex items-center gap-1.5">
-            <span aria-hidden className="h-3 w-0.5 rounded-full bg-brand" />
-            {widgetCalls} from the mounted widget
-          </span>
+      <div className="flex items-baseline justify-between gap-2 text-[0.6875rem] font-medium text-muted-foreground">
+        <span>Calls</span>
+        {spans.length > 0 ? (
+          <span className="tabular-nums">{spans.length}</span>
         ) : null}
       </div>
-      <div className="mt-1 max-h-40 min-w-0 overflow-y-auto" ref={scrollback}>
+      {/* Exactly five rows at `leading-6`, then it scrolls. A cap on a whole
+          number of rows reads as a decision; 6.67 rows reads as a clipped box.
+          `tabIndex` keeps the scrollback reachable without a pointer. */}
+      <div
+        className="mt-1 max-h-[7.5rem] min-w-0 overflow-y-auto outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+        ref={scrollback}
+        tabIndex={0}
+      >
         {spans.length === 0 ? (
           <p className="py-1 font-mono text-[0.6875rem] leading-6 text-muted-foreground">
             No calls yet.

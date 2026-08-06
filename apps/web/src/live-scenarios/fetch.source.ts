@@ -45,9 +45,7 @@ export const FETCH_SCRIPT_SOURCE = `export default async function main({ usernam
     props: {
       title: \`\${user.login} — stars on recently updated repos\`,
       repos: rows,
-      username,
     },
-    note: \`\${rows.length} repos from api.github.com, archived as /work/repos/\${username}.json\`,
   };
 }`;
 
@@ -58,20 +56,17 @@ export const FETCH_WIDGET_SOURCE = `
 // needsCompiler = false).
 //
 // Contract assumed (see live-scenarios/README.md):
+//   props.title = string | undefined
 //   props.repos = [{ name: string, stars: number }] | undefined
 //   props.error = string | undefined   // set when the script threw
 // Compile scope assumed: a bare \`React\` global only.
-export default function StarsChart({ title, repos, username, error }) {
+export default function StarsChart({ title, repos, error }) {
   // No hooks: this component is a function of its props and nothing else.
   if (error) {
     return (
       <div className="min-w-0 rounded-xl border border-destructive/40 bg-destructive/10 p-4">
         <p className="text-sm font-medium text-foreground">GitHub did not answer</p>
         <p className="mt-1 break-words text-sm text-muted-foreground">{String(error)}</p>
-        <p className="mt-2 text-xs text-muted-foreground">
-          Nothing was written to <span className="font-mono">/work/repos.json</span>. The
-          later steps will say so rather than invent rows.
-        </p>
       </div>
     );
   }
@@ -86,14 +81,8 @@ export default function StarsChart({ title, repos, username, error }) {
 
   if (repos.length === 0) {
     return (
-      <div className="min-w-0 rounded-xl border bg-card p-4">
-        <p className="text-sm text-muted-foreground">
-          That account has no public repositories, so there is nothing to chart.
-        </p>
-        <p className="mt-2 text-xs text-muted-foreground">
-          <span className="font-mono">/work/repos.json</span> was still written — as an
-          empty list.
-        </p>
+      <div className="min-w-0 rounded-xl border bg-card p-4 text-sm text-muted-foreground">
+        No public repositories.
       </div>
     );
   }
@@ -133,11 +122,6 @@ export default function StarsChart({ title, repos, username, error }) {
           </div>
         ))}
       </div>
-      <p className="mt-3 text-xs text-muted-foreground">
-        Written to <span className="font-mono">/work/repos.json</span>, and kept as{" "}
-        <span className="font-mono">/work/repos/{username || "…"}.json</span> — step 2
-        ranks the first with awk, and the second pile is what grows as the panel loops.
-      </p>
     </div>
   );
 }

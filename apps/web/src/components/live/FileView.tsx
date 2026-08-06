@@ -13,8 +13,10 @@
  *      binary, and this component is always mounted — if it called
  *      `loadSandbox()` on mount it would silently reintroduce exactly the cost
  *      the panel spent a release removing. It renders `state: "cold"` until
- *      something *else* pays for the interpreter, and says what is queued in
- *      the meantime.
+ *      something *else* pays for the interpreter, and lists what is queued in
+ *      the meantime. "Not started" is the whole of what that state says: the
+ *      empty box is already the evidence, and a paragraph justifying the lazy
+ *      load is the panel talking about itself.
  *   2. **Change is marked, not animated away.** Rows whose bytes differ from
  *      the baseline the current step started with are tinted and flagged, so
  *      "what did this step actually do to the disk" is answerable at a glance.
@@ -74,34 +76,27 @@ export function FileView({
           <p className="px-2.5 py-2 text-[0.6875rem] text-destructive">{error}</p>
         ) : state === "cold" ? (
           <div className="px-2.5 py-2 text-[0.6875rem] text-muted-foreground">
-            <p>
-              Not started. Listing the sandbox means fetching the bash
-              interpreter — 6 MB of WebAssembly — so this panel waits until a
-              step actually needs it.
-            </p>
+            <p>Not started.</p>
             {queued.length > 0 ? (
-              <div className="mt-2 flex min-w-0 items-start gap-1.5">
-                <FileClock aria-hidden className="mt-0.5 size-3 shrink-0" />
+              <div className="mt-1.5 flex min-w-0 items-start gap-1.5">
+                <FileClock aria-hidden className="mt-1 size-3 shrink-0" />
                 <p className="min-w-0">
-                  <span className="text-foreground">{queued.length}</span> file
-                  {queued.length === 1 ? "" : "s"} queued from the steps that have
-                  already run:{" "}
+                  <span className="text-foreground">{queued.length}</span> queued:{" "}
                   <span className="font-mono">
                     {queued.slice(0, 3).join(", ")}
-                    {queued.length > 3 ? `, +${queued.length - 3} more` : ""}
+                    {queued.length > 3 ? `, +${queued.length - 3}` : ""}
                   </span>
-                  . They are written the moment the interpreter is up.
                 </p>
               </div>
             ) : null}
           </div>
         ) : state === "booting" || files === null ? (
           <p className="px-2.5 py-2 text-[0.6875rem] text-muted-foreground">
-            Starting the bash interpreter (6 MB of WebAssembly)…
+            Starting the bash interpreter…
           </p>
         ) : files.length === 0 ? (
           <p className="px-2.5 py-2 text-[0.6875rem] text-muted-foreground">
-            Empty — nothing has been written to this sandbox yet.
+            Empty.
           </p>
         ) : (
           <ul className="divide-y">
