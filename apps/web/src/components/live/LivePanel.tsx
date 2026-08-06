@@ -656,6 +656,15 @@ export function LivePanel({ className = "" }: { className?: string }) {
           })}
         </div>
         <div className="ml-auto flex shrink-0 items-center gap-1">
+          {/* `title` never fires on a touch device, so a tooltip-only
+              disclosure means a phone visitor taps play and gets 19 MB with no
+              warning at all. This is the number itself, not a sentence about
+              it — it disappears once the download has happened. */}
+          {loop !== "full" ? (
+            <span className="mr-1 text-[0.6875rem] tabular-nums text-muted-foreground">
+              19 MB
+            </span>
+          ) : null}
           <button
             // The 19 MB is the one fact a control can't demonstrate before it
             // is pressed, so it lives on the control itself rather than in a
