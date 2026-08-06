@@ -141,9 +141,17 @@ export function LivePanel({ className = "" }: { className?: string }) {
   const [filesError, setFilesError] = useState<string | null>(null);
   const [sandboxId, setSandboxId] = useState<string | null>(null);
   const [generation, setGeneration] = useState(0);
-  const [autoplay, setAutoplay] = useState(
-    () => !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
-  );
+  // Autoplay starts OFF, deliberately. It used to default on (minus
+  // reduced-motion), which meant a visitor who simply left the tab open
+  // advanced to step 2 at ~t+12s and silently downloaded the 6 MB interpreter —
+  // then 13.5 MB more once a widget compiled. Measured: 6.36 MB transferred
+  // with zero interaction.
+  //
+  // Step 1 is pure fetch and costs nothing, so it still runs on its own and the
+  // panel is never a dead rectangle. Continuing into the WebAssembly steps is
+  // now an explicit click, which is the honest trade on a marketing page: first
+  // paint stays ~160 kB for everyone, and the expensive part is opt-in.
+  const [autoplay, setAutoplay] = useState(false);
 
   const host = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLDivElement>(null);

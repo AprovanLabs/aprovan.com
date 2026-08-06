@@ -167,8 +167,8 @@ handed the latest `result.props`, not the ones from three clicks ago.
 
 ## Compile contract for the widget sources
 
-This extends `src/demo-widgets/README.md`; the rules are the same and are
-repeated here so the panel stream does not have to read two files.
+These rules are stated in full here — this file is the single source of truth
+for the widget compile contract.
 
 - **`export default function Widget(props)` and no imports.** Bare specifiers
   have nothing to resolve against in a browser-side esbuild-wasm compile.
