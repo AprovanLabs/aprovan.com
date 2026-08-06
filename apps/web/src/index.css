@@ -27,3 +27,38 @@
     @apply bg-background text-foreground antialiased;
   }
 }
+
+/* The Live panel's loop countdown.
+
+   A bar that fills over the dwell time, so a visitor can see when the panel is
+   about to advance rather than being surprised by it. It is a CSS animation
+   rather than a React state tick on purpose: a 60 Hz setState driving a
+   progress bar would re-render the panel — and the mounted widget with it —
+   sixty times a second for a decoration.
+
+   `animation-duration` is set inline by the component, because the dwell
+   differs per step. Reduced motion turns the whole loop off in JS; the rule
+   below is the belt to that braces, so nothing here can animate even if a
+   stale element survives the state change. */
+@keyframes live-countdown {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.live-countdown {
+  transform-origin: left center;
+  animation-name: live-countdown;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live-countdown {
+    animation: none;
+    transform: scaleX(0);
+  }
+}

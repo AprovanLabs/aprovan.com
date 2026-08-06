@@ -11,7 +11,7 @@
   },
   "dependencies": {
     "@aprovan/native": "0.1.0",
-    "@aprovan/patchwork": "0.2.0",
+    "@aprovan/patchwork": "0.2.1",
     "@aprovan/ui": "^0.3.0",
     "lucide-react": "^0.525.0",
     "react": "^19.1.0",

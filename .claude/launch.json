@@ -9,6 +9,15 @@
         "APROVAN_ENV=off pnpm --filter @aprovan/home-web dev"
       ],
       "port": 4200
+    },
+    {
+      "name": "home-web-preview",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "APROVAN_ENV=off pnpm --filter @aprovan/home-web preview --port 4173 --strictPort"
+      ],
+      "port": 4173
     }
   ]
 }

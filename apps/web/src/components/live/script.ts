@@ -14,14 +14,29 @@
  * definition of it rather than two that can drift.
  *
  * Worth being precise about what is *not* happening. Patchwork's own script
- * runner (`runScriptInSandbox`, which evaluates the body inside an
- * `<iframe sandbox="allow-scripts">` and speaks postMessage) exists in the
- * package source but is not in the exports of the published 0.2.0 build — and
- * reaching it would cost a compiler load, which scenario 1 cannot afford. So
- * the body is evaluated in the page, against a real `tools` proxy. The call
- * path is production's; the frame boundary is not there. Nothing on this page
- * is worth isolating — there is no credential and no session — but it should
- * not be claimed either.
+ * runner — `runScriptInSandbox`, which evaluates the body inside an
+ * `<iframe sandbox="allow-scripts">` and speaks postMessage — *is* shipped as
+ * of `@aprovan/patchwork@0.2.1`, which this app now depends on. The panel still
+ * does not use it, for two reasons that are worth writing down so the question
+ * is not reopened every quarter:
+ *
+ *   1. **It costs a compiler load.** `runScriptInSandbox` is exported from
+ *      patchwork's single entry point, so importing it pulls in the
+ *      esbuild-wasm JS host. Step 1 must be able to run with neither wasm
+ *      payload in memory — that is the entire reason the panel's first paint is
+ *      ~150 kB — so at minimum step 1 could never take that path, and a panel
+ *      with two script runners is a panel with two ways to be broken.
+ *   2. **The isolation buys nothing here.** The frame boundary exists to keep
+ *      generated code away from a session and a credential. This page has
+ *      neither: every call is anonymous, the sandbox is a data structure in the
+ *      tab, and the scripts are four fixed strings in this repository. Moving
+ *      them behind postMessage would mean a second dispatcher, a second span
+ *      numbering scheme, and a new class of "the frame did not answer" failure,
+ *      in exchange for isolating our own source from our own page.
+ *
+ * So the body is evaluated in the page, against a real `tools` proxy. The call
+ * path is production's; the frame boundary is not there. That is a fact about
+ * this page's threat model, and it should not be claimed otherwise.
  */
 import type { ScenarioResult } from "@/live-scenarios/manifest";
 import { toScriptBody } from "@/live-scenarios/manifest";

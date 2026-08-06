@@ -3,34 +3,39 @@
  *
  * One panel. One sandbox. Four scenarios that each act on the state the
  * previous one left behind. Clicking through them is not a slideshow of
- * unrelated demos: scenario 1 fetches from GitHub and declares a file, scenario
- * 2 ranks that file with `awk` inside a WebAssembly shell, scenario 3's mounted
- * component writes notes of its own, and scenario 4 composes the lot. Nothing
- * is staged and nothing is a fixture.
+ * unrelated demos: step 1 fetches from GitHub and declares a file, step 2 ranks
+ * that file with `awk` inside a WebAssembly shell, step 3's mounted component
+ * writes notes of its own, and step 4 composes the lot. Nothing is staged and
+ * nothing is a fixture.
  *
- * Five things are load-bearing and easy to break:
+ * Six things are load-bearing and easy to break:
  *
  *   1. **The sandbox is shared and long-lived.** Created lazily, reused for the
  *      life of the tab, destroyed only by Reset. If each scenario got its own,
  *      the entire argument collapses.
  *   2. **The rail is cumulative.** Spans are never cleared between scenarios,
- *      only on Reset, so by scenario 4 the visitor is looking at the whole
- *      history — anonymous GitHub fetches, interpreter execs, and the calls the
- *      mounted widget made on its own, marked and tinted apart from the rest.
- *      That contrast is the thing the panel exists to show.
- *   3. **A script that spends the GitHub budget runs once per sandbox.**
- *      Autoplay loops forever and an anonymous visitor gets sixty requests an
- *      hour, so scenario 1 runs once and Reset is what buys another. The local
- *      steps re-run every time they are opened — see {@link shouldRerun}.
- *   4. **Scenario 1's file is declared, not written.** Its script returns
- *      `files: { "repos.json": … }` because a write needs the 6.1 MB
- *      interpreter and scenario 1 is the step that must answer with neither
- *      wasm loaded. The panel materialises those files the first time the
- *      interpreter is up — see {@link flushDeclaredFiles}.
- *   5. **A script that throws is not a dead end.** Its message is handed to the
+ *      only on Reset, so by step 4 the visitor is looking at the whole history
+ *      — anonymous GitHub fetches, interpreter execs, and the calls the mounted
+ *      widget made on its own, marked and tinted apart from the rest.
+ *   3. **Step 1's file is declared, not written.** Its script returns
+ *      `files: { … }` because a write needs the 6.1 MB interpreter and step 1
+ *      is the step that must answer with neither wasm loaded. The panel
+ *      materialises those files the first time the interpreter is up — see
+ *      {@link flushDeclaredFiles}.
+ *   4. **A script that throws is not a dead end.** Its message is handed to the
  *      widget as `props.error`, which every scenario source renders as content.
  *      A rate-limited visitor gets told, and steps 2–4 still run against
  *      whatever the sandbox already holds.
+ *   5. **The loop has two gears, and the expensive one is opt-in.** See
+ *      {@link Loop} — this is the single most important thing in the file, and
+ *      the one a well-meaning edit is most likely to undo.
+ *   6. **New data every pass.** The loop hands step 1 a different account from
+ *      `LOOP_HANDLES` on every cycle, so the sandbox accumulates
+ *      `repos/<handle>.json`, `notes/<handle>.md` and a growing `runs.csv`
+ *      rather than redrawing the same four screens. GitHub is called at most
+ *      once per handle — `tools.ts` caches the responses and the rail marks the
+ *      repeats `cached`, because sixty anonymous requests an hour does not
+ *      survive a carousel that refetches.
  *
  * The lazy-loading rules live in `sandbox.ts` and `compiler.ts`; what this file
  * decides is *when* to trigger them. `needsInterpreter` and `needsCompiler` on
@@ -38,25 +43,37 @@
  */
 import {
   AlertTriangle,
-  ChevronDown,
+  Code2,
   Loader2,
   Pause,
   Play,
   RotateCcw,
+  SquarePlay,
 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { MountedWidget } from "@aprovan/patchwork";
-import { LIVE_SCENARIOS, type LiveScenario } from "@/live-scenarios/manifest";
+import {
+  LIVE_SCENARIOS,
+  LOOP_HANDLES,
+  type LiveScenario,
+} from "@/live-scenarios/manifest";
 import { RegistryError } from "../../lib/registry";
-import { CodeBlock } from "./CodeBlock";
+import { CodeBlock, toolCallLines } from "./CodeBlock";
 import {
   isCompilerLoaded,
   liveManifest,
   loadCompiler,
   setWidgetDispatch,
 } from "./compiler";
+import { FileView, type FileViewState } from "./FileView";
 import { ResultView } from "./ResultView";
-import { loadSandbox, resetSandbox, type FileEntry } from "./sandbox";
+import {
+  isInterpreterLoaded,
+  loadSandbox,
+  onSandboxReady,
+  resetSandbox,
+  type FileEntry,
+} from "./sandbox";
 import { runScript } from "./script";
 import { SpanRail } from "./SpanRail";
 import type { Span } from "./spans";
@@ -64,27 +81,51 @@ import {
   appendSpan,
   createDispatch,
   createToolsRoot,
+  resetResponseCache,
   type Dispatch,
   type RateLimit,
 } from "./tools";
 
-/** How long a finished scenario stays on screen before autoplay advances. */
-const DWELL_MS = 4_000;
+/** How long a finished scenario stays on screen before the loop advances. */
+const DWELL_MS = 4_500;
 /**
- * Scenario 1 gets longer. It is the one a visitor actually reads, and it is
- * also the last moment before autoplay starts paying for WebAssembly — a hair
- * trigger there would download 20 MB for someone who only glanced at the page.
+ * Step 1 gets longer. It is the one a visitor actually reads, and in the free
+ * gear it is the *only* step, so its dwell is also the loop's period.
  */
 const FIRST_DWELL_MS = 8_000;
 
 type Phase = "idle" | "running" | "ready";
-type Tab = "script" | "component" | "files";
+type ResultView_ = "result" | "source";
 
-const TAB_LABEL: Record<Tab, string> = {
-  script: "Script",
-  component: "Component",
-  files: "Files",
-};
+/**
+ * The loop's two gears.
+ *
+ * This is the resolution of a real regression: autoplay used to advance through
+ * every step on its own, which meant a visitor who left the tab open silently
+ * downloaded the 6 MB interpreter at about t+12s and 13.5 MB of esbuild
+ * shortly after. Measured 6.36 MB transferred with **zero interaction** on a
+ * page whose first paint is ~150 kB. Turning autoplay off fixed the bytes and
+ * lost the motion.
+ *
+ *   - `"free"` — the gear an idle visitor gets. It cycles step 1 alone, handing
+ *     it a new account each pass. Step 1 is `needsInterpreter: false` and
+ *     `needsCompiler: false`, so this gear cannot load WebAssembly even if it
+ *     runs all afternoon; its whole network cost is two anonymous GETs per
+ *     handle, once, and the response cache serves every pass after that. It
+ *     starts only when an IntersectionObserver says the panel is actually on
+ *     screen, and never under `prefers-reduced-motion`.
+ *   - `"full"` — all four steps on a loop, entered only by an explicit click.
+ *     That click is the gate: nothing in this panel fetches WebAssembly until a
+ *     visitor asks for it, and the control says in words what pressing it
+ *     downloads before they do.
+ *   - `"off"` — any pointer interaction anywhere in the panel, per the original
+ *     rule that the panel must never move out from under someone using it.
+ *
+ * A notice was the alternative to the click, and it loses: a notice explains
+ * the 6.36 MB, it does not prevent it. So the panel does both — it gates on the
+ * click *and* says what the click costs.
+ */
+type Loop = "off" | "free" | "full";
 
 // ---------------------------------------------------------------------------
 // Failure copy — one honest sentence per way this can go wrong
@@ -107,20 +148,56 @@ function describe(error: unknown): string {
 }
 
 /**
- * Whether a script that has already run should run again.
+ * The argument object a scenario's script is called with.
  *
- * Only the scenario the visitor is actually looking at is worth re-running —
- * the earlier ones are staging, and their effects are already on disk. The one
- * exception is a script that calls `github`: the visitor's anonymous budget is
- * sixty requests an hour and autoplay loops forever, so a step that spends it
- * runs exactly once per sandbox and Reset is what buys another. Everything else
- * is local work costing single-digit milliseconds, and re-running it is what
- * makes step 4 report the note step 3 wrote two clicks ago instead of the
- * filesystem as it stood on the first pass.
+ * Every step gets the pass's handle, not just step 1: step 2 stamps it into
+ * `runs.csv` and step 3 names its note after it, which is what turns four
+ * overwritten files into four growing ones. A step that does not destructure
+ * `username` is unaffected.
  */
-function shouldRerun(scenario: LiveScenario, isTarget: boolean): boolean {
-  if (!isTarget) return false;
-  return !scenario.scriptTools.includes("github");
+function inputFor(
+  scenario: LiveScenario,
+  handle: string,
+): Record<string, unknown> {
+  return { ...scenario.scriptInput, username: handle };
+}
+
+/**
+ * The bookkeeping key for "this script has already run".
+ *
+ * Only staging steps consult it — the target always runs. Keyed on the *input*
+ * as well as the id, because the loop's whole point is that step 1 runs again
+ * with a different account: without the input in the key, advancing to step 2
+ * on a new pass would skip the fetch that step 2 is about to rank, and rank the
+ * previous account's data under this one's name.
+ */
+function runKey(scenario: LiveScenario, input: Record<string, unknown>): string {
+  return `${scenario.id}::${JSON.stringify(input)}`;
+}
+
+/** Paths whose bytes differ from what they were when this step started. */
+function diffAgainst(
+  entries: readonly FileEntry[],
+  baseline: ReadonlyMap<string, string>,
+): Set<string> {
+  const changed = new Set<string>();
+  for (const entry of entries) {
+    if (baseline.get(entry.path) !== entry.hash) changed.add(entry.path);
+  }
+  return changed;
+}
+
+/** `prefers-reduced-motion: reduce`, live. */
+function useReducedMotion(): boolean {
+  const [reduced, setReduced] = useState(false);
+  useEffect(() => {
+    const query = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const sync = (): void => setReduced(query.matches);
+    sync();
+    query.addEventListener("change", sync);
+    return () => query.removeEventListener("change", sync);
+  }, []);
+  return reduced;
 }
 
 // ---------------------------------------------------------------------------
@@ -136,28 +213,29 @@ export function LivePanel({ className = "" }: { className?: string }) {
   const [mountFailure, setMountFailure] = useState<string | null>(null);
   const [compiled, setCompiled] = useState<{ bytes: number; ms: number } | null>(null);
   const [rateLimit, setRateLimit] = useState<RateLimit | null>(null);
-  const [tab, setTab] = useState<Tab | null>(null);
+  const [view, setView] = useState<ResultView_>("result");
+
   const [files, setFiles] = useState<FileEntry[] | null>(null);
+  const [filesState, setFilesState] = useState<FileViewState>("cold");
   const [filesError, setFilesError] = useState<string | null>(null);
   const [sandboxId, setSandboxId] = useState<string | null>(null);
+  const [changed, setChanged] = useState<ReadonlySet<string>>(new Set());
+  const [queued, setQueued] = useState<string[]>([]);
   const [generation, setGeneration] = useState(0);
-  // Autoplay starts OFF, deliberately. It used to default on (minus
-  // reduced-motion), which meant a visitor who simply left the tab open
-  // advanced to step 2 at ~t+12s and silently downloaded the 6 MB interpreter —
-  // then 13.5 MB more once a widget compiled. Measured: 6.36 MB transferred
-  // with zero interaction.
-  //
-  // Step 1 is pure fetch and costs nothing, so it still runs on its own and the
-  // panel is never a dead rectangle. Continuing into the WebAssembly steps is
-  // now an explicit click, which is the honest trade on a marketing page: first
-  // paint stays ~160 kB for everyone, and the expensive part is opt-in.
-  const [autoplay, setAutoplay] = useState(false);
+  const [warm, setWarm] = useState(false);
+
+  const [loop, setLoop] = useState<Loop>("off");
+  /** The account this pass is running against — the reactive twin of `handleRef`. */
+  const [handle, setHandle] = useState<string>(LOOP_HANDLES[0] ?? "octocat");
+  const [cycle, setCycle] = useState(0);
+  const [floor, setFloor] = useState(0);
+  const reduced = useReducedMotion();
 
   const host = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const mounted = useRef<MountedWidget | null>(null);
   const abort = useRef<AbortController | null>(null);
-  /** Scripts already run against the current sandbox. Cleared by Reset. */
+  /** Scripts already run against the current sandbox, keyed by id + input. */
   const ran = useRef(new Set<string>());
   /** The props each scenario's widget was last given. */
   const propsById = useRef(new Map<string, Record<string, unknown>>());
@@ -167,17 +245,28 @@ export function LivePanel({ className = "" }: { className?: string }) {
   const declared = useRef(new Map<string, string>());
   /** Scenarios the visitor explicitly asked to compile for real. */
   const forced = useRef(new Set<string>());
+  /** The handle the current pass is running against. */
+  const handleRef = useRef<string>(LOOP_HANDLES[0] ?? "octocat");
+  /** Highest span id seen, so a run can mark where its own spans begin. */
+  const lastSpanId = useRef(0);
+  /** The filesystem as it stood when the current step started. */
+  const baseline = useRef(new Map<string, string>());
+  const filesRef = useRef<FileEntry[] | null>(null);
+  const started = useRef(false);
 
-  const emit = useCallback((span: Span) => setSpans(appendSpan(span)), []);
+  const emit = useCallback((span: Span) => {
+    if (span.id > lastSpanId.current) lastSpanId.current = span.id;
+    setSpans(appendSpan(span));
+  }, []);
 
   /**
    * Write out every file a script declared rather than wrote.
    *
    * Called only when the interpreter is about to be up anyway, which is the
-   * whole trick: scenario 1 can name `/work/repos.json` without paying 6.1 MB
-   * to create it, and a visitor who never leaves scenario 1 never pays either.
-   * A write that fails goes back on the queue — the next step that needs the
-   * file will try again and then fail loudly with its own message.
+   * whole trick: step 1 can name `/work/repos.json` without paying 6.1 MB to
+   * create it, and a visitor who never leaves step 1 never pays either. A write
+   * that fails goes back on the queue — the next step that needs the file will
+   * try again and then fail loudly with its own message.
    */
   const flushDeclaredFiles = useCallback(async (dispatch: Dispatch): Promise<void> => {
     if (declared.current.size === 0) return;
@@ -190,12 +279,16 @@ export function LivePanel({ className = "" }: { className?: string }) {
         declared.current.set(path, content);
       }
     }
+    setQueued([...declared.current.keys()]);
   }, []);
 
   const go = useCallback(
-    async (target: number): Promise<void> => {
+    async (target: number, next?: string): Promise<void> => {
       const scenario = LIVE_SCENARIOS[target];
       if (!scenario) return;
+      if (next) handleRef.current = next;
+      const account = handleRef.current;
+      setHandle(account);
 
       abort.current?.abort();
       const controller = new AbortController();
@@ -204,6 +297,18 @@ export function LivePanel({ className = "" }: { className?: string }) {
       setIndex(target);
       setPhase("running");
       setMountFailure(null);
+      setView("result");
+      // The log box sits directly under the script it belongs to; leaving the
+      // previous step's output there while a new one runs reads as this step's
+      // output.
+      setLogs([]);
+      // Only spans this run emits should light up a line in the listing on
+      // screen, and only this run's writes should mark a file row as changed.
+      setFloor(lastSpanId.current);
+      baseline.current = new Map(
+        (filesRef.current ?? []).map((file) => [file.path, file.hash]),
+      );
+      setChanged(new Set());
 
       const onSpan = (span: Span): void => {
         if (!controller.signal.aborted) emit(span);
@@ -229,21 +334,25 @@ export function LivePanel({ className = "" }: { className?: string }) {
       for (let step = 0; step <= target; step += 1) {
         const current = LIVE_SCENARIOS[step];
         if (!current) continue;
-        if (ran.current.has(current.id) && !shouldRerun(current, step === target)) {
-          continue;
-        }
+        const input = inputFor(current, account);
+        const key = runKey(current, input);
+        // The step the visitor is actually looking at always runs again; the
+        // ones before it are staging and their effects are already on disk.
+        // Re-running the target is what makes step 4 report the note step 3
+        // wrote two clicks ago rather than the filesystem as it stood on the
+        // first pass — and it is safe for step 1 too, because every `github.*`
+        // response is cached for the life of the tab (`tools.ts`), so a repeat
+        // costs nothing and the rail says `cached` rather than pretending to
+        // have made a round trip.
+        if (step !== target && ran.current.has(key)) continue;
 
-        // Everything scenario 1 declared has to be on disk before a step that
-        // reads it runs. This is also the point where the interpreter loads.
+        // Everything step 1 declared has to be on disk before a step that reads
+        // it runs. This is also the point where the interpreter loads.
         if (current.needsInterpreter) await flushDeclaredFiles(scriptDispatch);
         if (controller.signal.aborted) return;
 
         try {
-          const run = await runScript(
-            current.scriptSource,
-            current.scriptInput,
-            scriptDispatch,
-          );
+          const run = await runScript(current.scriptSource, input, scriptDispatch);
           if (controller.signal.aborted) return;
           propsById.current.set(current.id, run.result.props ?? {});
           logsById.current.set(current.id, run.logs);
@@ -264,10 +373,12 @@ export function LivePanel({ className = "" }: { className?: string }) {
           }
         }
         // Marked run either way: a step that failed once fails the same way on
-        // every subsequent visit, and retrying on each click would burn the
-        // visitor's rate limit to reprint the same sentence.
-        ran.current.add(current.id);
+        // every subsequent visit with the same arguments, and retrying on each
+        // click would burn the visitor's rate limit to reprint one sentence.
+        ran.current.add(key);
       }
+
+      setQueued([...declared.current.keys()]);
 
       // Declared files are also flushed for a scenario that is itself the
       // interpreter's first customer, so its widget can read them on mount.
@@ -283,7 +394,7 @@ export function LivePanel({ className = "" }: { className?: string }) {
       // Compile when the scenario's widget makes its own tool calls (only the
       // compiled component will do), when the compiler is resident anyway, or
       // when the visitor asked. Otherwise the result is drawn by the page and
-      // the Component tab says so.
+      // the source view says so.
       const shouldCompile =
         scenario.needsCompiler || isCompilerLoaded() || forced.current.has(scenario.id);
 
@@ -298,12 +409,12 @@ export function LivePanel({ className = "" }: { className?: string }) {
 
       try {
         const compiler = await loadCompiler();
-        const started = performance.now();
+        const begun = performance.now();
         const built = await compiler.compile(
           scenario.widgetSource,
           liveManifest(scenario.id),
         );
-        const ms = Math.round(performance.now() - started);
+        const ms = Math.round(performance.now() - begun);
         if (controller.signal.aborted) return;
 
         mounted.current?.unmount();
@@ -333,67 +444,109 @@ export function LivePanel({ className = "" }: { className?: string }) {
     [emit, flushDeclaredFiles],
   );
 
-  // First run when the panel is on screen. Scenario 1 is a pair of anonymous
-  // GETs and nothing else — no interpreter, no compiler — so it is cheap enough
-  // to start without being asked, and a still hero is a worse one.
+  // First run when the panel is on screen, and the free gear with it. Step 1 is
+  // a pair of anonymous GETs and nothing else — no interpreter, no compiler —
+  // so it is cheap enough to start without being asked, and a still hero is a
+  // worse one. `started` makes this once-per-mount regardless of how often the
+  // effect is re-created.
   useEffect(() => {
     const node = root.current;
-    if (!node) return;
+    if (!node || started.current) return;
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
-          observer.disconnect();
-          void go(0);
-        }
+        if (!entries.some((entry) => entry.isIntersecting)) return;
+        observer.disconnect();
+        if (started.current) return;
+        started.current = true;
+        void go(0);
+        if (!reduced) setLoop("free");
       },
       { rootMargin: "0px" },
     );
     observer.observe(node);
     return () => observer.disconnect();
-  }, [go]);
+  }, [go, reduced]);
 
-  // Autoplay: advance once the current scenario has settled.
+  // The loop's clock. `free` re-runs step 1 with the next account; `full` walks
+  // 1→4 and takes the next account when it wraps.
   useEffect(() => {
-    if (!autoplay || phase !== "ready") return;
-    const timer = window.setTimeout(
-      () => void go((index + 1) % LIVE_SCENARIOS.length),
-      index === 0 ? FIRST_DWELL_MS : DWELL_MS,
-    );
+    if (loop === "off" || reduced || phase !== "ready") return;
+    const dwell = index === 0 ? FIRST_DWELL_MS : DWELL_MS;
+    const timer = window.setTimeout(() => {
+      if (loop === "free") {
+        setCycle((value) => value + 1);
+        return;
+      }
+      const next = (index + 1) % LIVE_SCENARIOS.length;
+      if (next === 0) setCycle((value) => value + 1);
+      else void go(next);
+    }, dwell);
     return () => window.clearTimeout(timer);
-  }, [autoplay, phase, index, go]);
+  }, [loop, reduced, phase, index, cycle, go]);
 
-  // The Files tab is the other thing that pays for the interpreter, so it only
-  // loads it when it is actually open — and once it is, anything the sandbox
-  // was owed gets written.
+  // A new cycle means a new account. Cycle 0 is the one the observer ran.
   useEffect(() => {
-    if (tab !== "files") return;
+    if (cycle === 0) return;
+    void go(0, LOOP_HANDLES[cycle % LOOP_HANDLES.length]);
+  }, [cycle, go]);
+
+  /**
+   * The file view, wired without ever being the thing that pays for the
+   * interpreter.
+   *
+   * It attaches when the sandbox already exists, and otherwise waits for
+   * `onSandboxReady` — so it is live from the first `sandbox.exec` a scenario
+   * makes, and completely inert until then.
+   */
+  useEffect(() => {
     let live = true;
     let unsubscribe = (): void => {};
-    setFilesError(null);
-    loadSandbox().then(
-      (box) => {
-        if (!live) return;
-        setSandboxId(box.id);
-        const refresh = (): void => {
-          box
-            .listFiles()
-            .then((entries) => live && setFiles(entries))
-            .catch((error: unknown) => live && setFilesError(describe(error)));
-        };
-        unsubscribe = box.subscribe(refresh);
-        void flushDeclaredFiles(
-          createDispatch({ origin: "script", onSpan: emit, onRateLimit: setRateLimit }),
-        ).then(refresh);
-      },
-      (error: unknown) => {
-        if (live) setFilesError(describe(error));
-      },
-    );
+    let attached = false;
+
+    const attach = (): void => {
+      if (attached || !live || !isInterpreterLoaded()) return;
+      attached = true;
+      setWarm(true);
+      setFilesState("booting");
+      loadSandbox().then(
+        (box) => {
+          if (!live) return;
+          setSandboxId(box.id);
+          const refresh = (): void => {
+            box.listFiles().then(
+              (entries) => {
+                if (!live) return;
+                filesRef.current = entries;
+                setFiles(entries);
+                setChanged(diffAgainst(entries, baseline.current));
+                setFilesState("ready");
+              },
+              (error: unknown) => {
+                if (!live) return;
+                setFilesError(describe(error));
+                setFilesState("error");
+              },
+            );
+          };
+          unsubscribe = box.subscribe(refresh);
+          refresh();
+        },
+        (error: unknown) => {
+          if (!live) return;
+          setFilesError(describe(error));
+          setFilesState("error");
+        },
+      );
+    };
+
+    attach();
+    const off = onSandboxReady(attach);
     return () => {
       live = false;
+      off();
       unsubscribe();
     };
-  }, [tab, generation, emit, flushDeclaredFiles]);
+  }, [generation]);
 
   useEffect(
     () => () => {
@@ -416,16 +569,25 @@ export function LivePanel({ className = "" }: { className?: string }) {
     noteById.current.clear();
     declared.current.clear();
     forced.current.clear();
+    baseline.current.clear();
+    filesRef.current = null;
+    handleRef.current = LOOP_HANDLES[0] ?? "octocat";
+    setHandle(handleRef.current);
+    resetResponseCache();
     setSpans([]);
     setFiles(null);
     setFilesError(null);
+    setFilesState(isInterpreterLoaded() ? "booting" : "cold");
     setSandboxId(null);
+    setChanged(new Set());
+    setQueued([]);
     setCompiled(null);
     setMountFailure(null);
     setNote(null);
     setProblems([]);
     setInputs({});
     setLogs([]);
+    setCycle(0);
     setPhase("idle");
     await resetSandbox();
     setGeneration((value) => value + 1);
@@ -434,48 +596,89 @@ export function LivePanel({ className = "" }: { className?: string }) {
 
   const scenario = LIVE_SCENARIOS[index] as LiveScenario | undefined;
   const running = phase === "running";
+  const looping = loop !== "off" && !reduced;
+
+  /** `namespace.procedure` → the line of the script that calls it. */
+  const callLines = useMemo(
+    () => (scenario ? toolCallLines(scenario.scriptSource) : new Map<string, number>()),
+    [scenario],
+  );
+
+  /**
+   * The line to light up: the call site of the newest script span this run
+   * emitted. Derived from real telemetry, so a line only glows while (or just
+   * after) its call was genuinely in flight — there is no timer walking down
+   * the source pretending to execute it.
+   */
+  const activeLine = useMemo(() => {
+    for (let i = spans.length - 1; i >= 0; i -= 1) {
+      const span = spans[i];
+      if (span.origin !== "script" || span.id <= floor) continue;
+      const line = callLines.get(span.operation);
+      if (line !== undefined) return line;
+    }
+    return null;
+  }, [spans, floor, callLines]);
+
+  const dwell = index === 0 ? FIRST_DWELL_MS : DWELL_MS;
 
   return (
     <div
       className={`min-w-0 rounded-xl border bg-card ${className}`}
-      // Any deliberate touch stops autoplay for good — including a click inside
+      // Any deliberate touch stops the loop for good — including a click inside
       // the mounted widget, which is exactly when a visitor least wants the
       // panel to move out from under them. The play button re-arms it, because
       // its click lands after this capture.
-      onPointerDownCapture={() => setAutoplay(false)}
+      onPointerDownCapture={() => setLoop("off")}
       ref={root}
     >
       {/* Scenario selector */}
       <div className="flex flex-wrap items-center gap-x-2 gap-y-2 border-b px-3 py-2.5">
         <div className="flex min-w-0 flex-wrap gap-1.5">
-          {LIVE_SCENARIOS.map((entry, position) => (
-            <button
-              aria-current={position === index}
-              className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs transition-colors ${
-                position === index
-                  ? "border-brand bg-brand/10 font-medium"
-                  : "text-muted-foreground hover:border-brand"
-              }`}
-              key={entry.id}
-              onClick={() => void go(position)}
-              type="button"
-            >
-              <span className="font-mono text-[0.625rem] text-muted-foreground">
-                {position + 1}
-              </span>
-              {entry.title}
-            </button>
-          ))}
+          {LIVE_SCENARIOS.map((entry, position) => {
+            const current = position === index;
+            return (
+              <button
+                aria-current={current}
+                className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs transition-colors ${
+                  current
+                    ? "border-brand bg-brand/10 font-medium"
+                    : "text-muted-foreground hover:border-brand"
+                }`}
+                key={entry.id}
+                onClick={() => void go(position)}
+                type="button"
+              >
+                {current && running ? (
+                  <Loader2
+                    aria-hidden
+                    className="size-3 shrink-0 text-brand motion-safe:animate-spin"
+                  />
+                ) : (
+                  <span className="font-mono text-[0.625rem] text-muted-foreground">
+                    {position + 1}
+                  </span>
+                )}
+                {entry.title}
+              </button>
+            );
+          })}
         </div>
         <div className="ml-auto flex shrink-0 items-center gap-1">
           <button
-            aria-label={autoplay ? "Pause autoplay" : "Play through the scenarios"}
-            aria-pressed={autoplay}
-            className="inline-flex size-7 items-center justify-center rounded-md border text-muted-foreground transition-colors hover:border-brand hover:text-foreground"
-            onClick={() => setAutoplay((value) => !value)}
+            aria-label={
+              loop === "full"
+                ? "Pause the loop"
+                : "Loop through all four steps — downloads WebAssembly"
+            }
+            aria-pressed={loop === "full"}
+            className={`inline-flex size-7 items-center justify-center rounded-md border transition-colors hover:border-brand hover:text-foreground ${
+              loop === "full" ? "border-brand text-brand" : "text-muted-foreground"
+            }`}
+            onClick={() => setLoop((value) => (value === "full" ? "off" : "full"))}
             type="button"
           >
-            {autoplay ? (
+            {loop === "full" ? (
               <Pause aria-hidden className="size-3.5" />
             ) : (
               <Play aria-hidden className="size-3.5" />
@@ -492,38 +695,145 @@ export function LivePanel({ className = "" }: { className?: string }) {
         </div>
       </div>
 
+      {/* Countdown to the next step. A bar rather than a number: it is
+          peripheral information, and a ticking digit next to running code reads
+          as part of the output. */}
+      <div className="h-0.5 w-full overflow-hidden bg-muted">
+        {looping && phase === "ready" ? (
+          <div
+            className="live-countdown h-full w-full bg-brand/70"
+            key={`${index}-${cycle}-${loop}`}
+            style={{ animationDuration: `${dwell}ms` }}
+          />
+        ) : null}
+      </div>
+
       <div className="flex min-w-0 flex-col gap-3 p-3 sm:p-4">
-        {/* What this step is */}
-        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-          <p className="min-w-0 flex-1 text-xs text-muted-foreground">
-            {scenario?.oneLiner ?? ""}
-          </p>
-          {running ? (
-            <Loader2 aria-hidden className="size-3 shrink-0 animate-spin text-brand" />
+        {/* The script. Permanently on screen, at the top, because "how does a
+            tool call actually work" is the question this panel exists to
+            answer and it cannot be answered from behind a disclosure. */}
+        {scenario ? (
+          <CodeBlock
+            activeLine={activeLine}
+            collapsedClass="max-h-56"
+            expandable
+            label={
+              <span className="flex min-w-0 items-center gap-1.5">
+                <Code2 aria-hidden className="size-3 shrink-0" />
+                <span className="truncate">
+                  Step {index + 1} — the script that is running
+                </span>
+              </span>
+            }
+            source={scenario.scriptSource}
+            trailing={
+              <span className="hidden shrink-0 items-center gap-1 sm:inline-flex">
+                <span className="rounded-[2px] bg-brand/15 px-1 font-mono font-semibold text-sky-700 dark:text-sky-300">
+                  tools.*
+                </span>
+                <span>= a real call</span>
+              </span>
+            }
+          />
+        ) : null}
+
+        {logs.length > 0 ? (
+          <div className="min-w-0 overflow-auto rounded-lg border bg-muted/40 p-2.5 font-mono text-[0.6875rem] leading-6">
+            {logs.map((line, position) => (
+              <div className="whitespace-pre-wrap break-words" key={`${line}-${position}`}>
+                <span className="select-none text-muted-foreground/60">{"> "}</span>
+                {line}
+              </div>
+            ))}
+          </div>
+        ) : null}
+
+        {/* What this step is. The paths get their own row rather than sharing
+            one with the sentence: two `/work/…` chips are wide enough to squeeze
+            the prose down to one word per line at 375px. */}
+        <div className="min-w-0 space-y-1.5">
+          <p className="text-xs text-muted-foreground">{scenario?.oneLiner ?? ""}</p>
+          {scenario && scenario.produces.length > 0 ? (
+            <div className="flex min-w-0 flex-wrap gap-1">
+              {scenario.produces.map((path) => (
+                <span
+                  className="rounded-sm bg-muted px-1.5 py-px font-mono text-[0.625rem] text-muted-foreground"
+                  key={path}
+                >
+                  {path}
+                </span>
+              ))}
+            </div>
           ) : null}
-          {scenario?.produces.map((path) => (
-            <span
-              className="shrink-0 rounded-sm bg-muted px-1.5 py-px font-mono text-[0.625rem] text-muted-foreground"
-              key={path}
-            >
-              {path}
-            </span>
-          ))}
         </div>
 
-        {/* Result — the hero of the panel */}
-        <div className="min-h-44 min-w-0 rounded-lg border bg-muted/30 p-3">
-          {/* patchwork owns this subtree; React must never render into it. */}
-          <div className="min-w-0" ref={host} />
-          {compiled ? null : <ResultView pending={running} props={inputs} />}
+        {/* Result — the hero of the panel, with its source one click away */}
+        <div className="min-w-0 overflow-hidden rounded-lg border bg-muted/30">
+          <div className="flex min-w-0 items-center gap-2 border-b bg-muted/60 px-2.5 py-1 text-[0.6875rem] text-muted-foreground">
+            <SquarePlay aria-hidden className="size-3 shrink-0" />
+            <span className="min-w-0 truncate">
+              {compiled
+                ? `Compiled in this tab — ${compiled.bytes.toLocaleString()} bytes of ESM in ${compiled.ms} ms`
+                : "Rendered by the page — this step's component makes no calls"}
+            </span>
+            <span className="ml-auto flex shrink-0 rounded-md border p-px">
+              {(["result", "source"] as const).map((name) => (
+                <button
+                  aria-pressed={view === name}
+                  className={`rounded-[3px] px-1.5 py-0.5 capitalize transition-colors ${
+                    view === name
+                      ? "bg-brand/15 font-medium text-brand"
+                      : "hover:text-foreground"
+                  }`}
+                  key={name}
+                  onClick={() => setView(name)}
+                  type="button"
+                >
+                  {name}
+                </button>
+              ))}
+            </span>
+          </div>
+
+          <div className="min-w-0 p-3">
+            {/* Never unmounted: patchwork owns the host subtree, and toggling
+                the view must not destroy a mounted widget's state. */}
+            <div className={view === "source" ? "hidden" : "min-h-40 min-w-0"}>
+              <div className="min-w-0" ref={host} />
+              {compiled ? null : <ResultView pending={running} props={inputs} />}
+            </div>
+
+            {view === "source" && scenario ? (
+              <div className="min-w-0">
+                <CodeBlock expandable source={scenario.widgetSource} />
+                {compiled ? null : (
+                  <div className="mt-2 flex min-w-0 flex-col items-start gap-2 sm:flex-row sm:items-center">
+                    <p className="min-w-0 text-[0.6875rem] text-muted-foreground sm:flex-1">
+                      Not compiled. This step's component is a pure function of its
+                      props, so the page draws the result — compiling it for real
+                      means fetching 13.5 MB of WebAssembly.
+                    </p>
+                    <button
+                      className="shrink-0 rounded-md border px-2.5 py-1 text-[0.6875rem] font-medium transition-colors hover:border-brand disabled:opacity-50"
+                      disabled={running}
+                      onClick={() => {
+                        forced.current.add(scenario.id);
+                        void go(index);
+                      }}
+                      type="button"
+                    >
+                      Compile and mount it for real
+                    </button>
+                  </div>
+                )}
+              </div>
+            ) : null}
+          </div>
         </div>
 
         {mountFailure ? (
           <p className="flex min-w-0 items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/10 p-2.5 text-xs">
-            <AlertTriangle
-              aria-hidden
-              className="mt-px size-3.5 shrink-0 text-destructive"
-            />
+            <AlertTriangle aria-hidden className="mt-px size-3.5 shrink-0 text-destructive" />
             <span className="min-w-0">{mountFailure}</span>
           </p>
         ) : null}
@@ -539,133 +849,32 @@ export function LivePanel({ className = "" }: { className?: string }) {
           <p className="-mt-1 text-[0.6875rem] text-muted-foreground">{note}</p>
         ) : null}
 
-        {/* Detail on demand */}
-        <div className="min-w-0">
-          <div className="flex flex-wrap gap-1.5">
-            {(["script", "component", "files"] as const).map((name) => (
-              <button
-                aria-expanded={tab === name}
-                className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[0.6875rem] transition-colors ${
-                  tab === name
-                    ? "border-brand bg-brand/10 font-medium"
-                    : "text-muted-foreground hover:border-brand"
-                }`}
-                key={name}
-                onClick={() => setTab((current) => (current === name ? null : name))}
-                type="button"
-              >
-                <ChevronDown
-                  aria-hidden
-                  className={`size-3 transition-transform ${tab === name ? "" : "-rotate-90"}`}
-                />
-                {TAB_LABEL[name]}
-              </button>
-            ))}
-          </div>
+        {/* The sandbox, always on screen — watching files appear is the whole
+            claim that these four steps share one dataset. */}
+        <FileView
+          changed={changed}
+          error={filesError}
+          files={files}
+          queued={queued}
+          sandboxId={sandboxId}
+          state={filesState}
+        />
 
-          {tab === "script" && scenario ? (
-            <div className="mt-2 min-w-0">
-              <CodeBlock source={scenario.scriptSource} />
-              {logs.length > 0 ? (
-                <div className="mt-2 min-w-0 overflow-auto rounded-lg border bg-muted/40 p-2.5 font-mono text-[0.6875rem] leading-6">
-                  {logs.map((line, position) => (
-                    <div
-                      className="whitespace-pre-wrap break-words"
-                      key={`${line}-${position}`}
-                    >
-                      {line}
-                    </div>
-                  ))}
-                </div>
-              ) : null}
-            </div>
-          ) : null}
-
-          {tab === "component" && scenario ? (
-            <div className="mt-2 min-w-0">
-              <CodeBlock source={scenario.widgetSource} />
-              <p className="mt-2 text-[0.6875rem] text-muted-foreground">
-                {compiled ? (
-                  <>
-                    esbuild-wasm compiled this to {compiled.bytes.toLocaleString()} bytes
-                    of ESM in this tab, in {compiled.ms} ms, and it is mounted above.
-                  </>
-                ) : (
-                  <>
-                    Not compiled. This step runs on <code>fetch</code> alone and its
-                    component calls nothing, so the result above is drawn by the page —
-                    compiling it for real means fetching 13.5 MB of WebAssembly.
-                  </>
-                )}
-              </p>
-              {compiled ? null : (
-                <button
-                  className="mt-2 rounded-md border px-2.5 py-1 text-[0.6875rem] font-medium transition-colors hover:border-brand disabled:opacity-50"
-                  disabled={running}
-                  onClick={() => {
-                    forced.current.add(scenario.id);
-                    void go(index);
-                  }}
-                  type="button"
-                >
-                  Compile and mount it for real
-                </button>
-              )}
-            </div>
-          ) : null}
-
-          {tab === "files" ? (
-            <div className="mt-2 min-w-0 rounded-lg border">
-              <div className="flex flex-wrap items-baseline gap-x-2 border-b px-2.5 py-1.5 text-[0.6875rem] text-muted-foreground">
-                <span className="font-medium">/work</span>
-                {sandboxId ? (
-                  <span className="min-w-0 truncate font-mono">sandbox {sandboxId}</span>
-                ) : null}
-                {files ? (
-                  <span className="ml-auto">
-                    {files.length} file{files.length === 1 ? "" : "s"}
-                  </span>
-                ) : null}
-              </div>
-              <div className="max-h-40 overflow-auto">
-                {filesError ? (
-                  <p className="px-2.5 py-2 text-[0.6875rem] text-destructive">
-                    {filesError}
-                  </p>
-                ) : files === null ? (
-                  <p className="px-2.5 py-2 text-[0.6875rem] text-muted-foreground">
-                    Fetching the bash interpreter (6 MB of WebAssembly)…
-                  </p>
-                ) : files.length === 0 ? (
-                  <p className="px-2.5 py-2 text-[0.6875rem] text-muted-foreground">
-                    Empty — nothing has been written to this sandbox yet.
-                  </p>
-                ) : (
-                  <ul className="divide-y">
-                    {files.map((file) => (
-                      <li
-                        className="flex items-baseline gap-3 whitespace-nowrap px-2.5 py-1 font-mono text-[0.6875rem]"
-                        key={file.path}
-                      >
-                        <span className="min-w-0 flex-1 truncate">{file.path}</span>
-                        <span className="text-muted-foreground">{file.size} B</span>
-                        <span className="text-muted-foreground/70">
-                          {file.hash.slice(0, 8)}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            </div>
-          ) : null}
-        </div>
+        <p className="text-[0.6875rem] text-muted-foreground">
+          {loop === "full"
+            ? `Looping all four steps, one account per pass (${handle} now) — press pause, or touch anything, to stop.`
+            : loop === "free"
+              ? `Looping step 1 with a new account each pass (${handle} now). Press play to run all four — the bash step fetches a 6 MB WebAssembly interpreter and the first compiled component 13.5 MB more. Nothing is downloaded until you ask.`
+              : warm
+                ? "Press play to loop all four steps again."
+                : "Press play to run all four steps on a loop — the bash step fetches a 6 MB WebAssembly interpreter and the first compiled component 13.5 MB more. Nothing is downloaded until you ask."}
+        </p>
 
         <p className="text-[0.6875rem] text-muted-foreground">
           Real anonymous calls to api.github.com and a real bash interpreter, both in
           this tab — no sign-in, no token, nothing through our servers.
           {rateLimit
-            ? ` ${rateLimit.remaining} of ${rateLimit.limit} anonymous GitHub requests left on your IP this hour.`
+            ? ` ${rateLimit.remaining} of ${rateLimit.limit} anonymous GitHub requests left on your IP this hour; repeats within this tab are answered from cache and marked on the rail.`
             : ""}
         </p>
       </div>

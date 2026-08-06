@@ -7,17 +7,45 @@ Everything in this folder is **new files only**. Nothing here imports the panel,
 `HomePage.tsx`, `@aprovan/patchwork` or `@aprovan/native`; the panel imports
 `LIVE_SCENARIOS` and satisfies the contract below.
 
-| # | id | kind | script does | widget does | writes |
-|---|----|------|-------------|-------------|--------|
-| 1 | `fetch` | script | anonymous `api.github.com` for a user + repos | bar chart from props | `/work/repos.json` |
-| 2 | `transform` | script | `awk` + `sort` over `repos.json` in the WASM shell | table, with a re-read button | `/work/top.csv` |
-| 3 | `edit` | widget | `mkdir -p notes`, list it | **form** that writes and re-lists | `/work/notes/*.md` |
-| 4 | `report` | widget | one manifest of `/work` | composed digest of steps 1–3 | — |
+| # | id | title | kind | script does | widget does | writes |
+|---|----|-------|------|-------------|-------------|--------|
+| 1 | `fetch` | Call an API | script | anonymous `api.github.com` for a user + repos | bar chart from props | `/work/repos.json`, `/work/repos/<handle>.json` |
+| 2 | `transform` | Run bash | script | `awk` + `sort` over `repos.json` in the WASM shell | table, with a re-read button | `/work/top.csv`, appends `/work/runs.csv` |
+| 3 | `edit` | Write files | widget | `mkdir -p notes`, write this pass's note, list it | **form** that writes and re-lists | `/work/notes/*.md` |
+| 4 | `report` | Read it back | widget | one manifest of `/work` | composed digest of steps 1–3 | — |
+
+The `title` column is what the selector shows. They are verb phrases in the
+visitor's terms, not pipeline nouns: "Fetch / Transform / Edit / Report" named
+the *stage*, which only means something to a reader who already knows the shape
+of the demo.
 
 The mechanic is that all four share **one sandbox and one dataset**, and each
 mutates what the previous one created. Step 4 renders numbers `awk` computed in
 step 2 from a GitHub response step 1 fetched. There is no fixture anywhere in
 this folder — no sample repo list, no canned CSV, no default note.
+
+## The dataset grows
+
+The panel loops, and every pass hands the scripts a different account from
+`LOOP_HANDLES` (exported from `manifest.ts`) as `scriptInput.username`. Every
+step is written so that a second pass **adds** rather than overwrites:
+
+- step 1 declares `repos.json` (the current working file, overwritten) *and*
+  `repos/<handle>.json` (an archive, one per account);
+- step 2 writes `top.csv` (current) and **appends** one line to `runs.csv`;
+- step 3's script writes `notes/<handle>.md` before handing over to the form,
+  so the directory fills up even when nobody is typing;
+- step 4 counts the archives and reads `runs.csv` back.
+
+That is what makes sixty seconds of watching worth anything: the file view under
+the span rail gets longer, not just different. **A new step must not overwrite
+its own output on every pass** — if it produces one file, it should also leave
+one per-handle trace.
+
+GitHub is called at most once per handle. `components/live/tools.ts` caches
+every `github.*` response for the life of the tab and the rail marks the repeats
+`cached`, because the anonymous budget is sixty requests an hour and a carousel
+that refetched would spend it in four minutes.
 
 ---
 
@@ -26,8 +54,9 @@ this folder — no sample repo list, no canned CSV, no default note.
 The panel owns exactly one bashkit sandbox (`workdir: /work`) for the life of
 the tab, created lazily. Scenario 1 must not trigger that creation.
 
-- **Scenario 1 declares its file instead of writing it.** Its script returns
-  `files: { "repos.json": … }` rather than calling `tools.vfs.write`, because a
+- **Scenario 1 declares its files instead of writing them.** Its script returns
+  `files: { "repos.json": …, "repos/<handle>.json": … }` rather than calling
+  `tools.vfs.write`, because a
   write needs the 6.1 MB interpreter and scenario 1 is the one step that has to
   answer with neither wasm loaded. The panel materialises `result.files` into
   the sandbox **the first time the interpreter is up** — which in practice is
@@ -104,14 +133,20 @@ const result: ScenarioResult = await main(scenario.scriptInput);
 ```
 
 `toScriptBody` rewrites `export default async function …` to
-`async function __main__` — one export, no imports, one regex. (Once
-`@aprovan/patchwork@0.2.1` ships `runScriptInSandbox`, scenarios 2–4 can move to
-the real sandboxed-iframe path; scenario 1 must stay on this path, because that
-API costs a compiler load.)
+`async function __main__` — one export, no imports, one regex.
 
-`scriptInput` is the argument object. Only scenario 1 has one —
-`{ username: "octocat" }` — and the panel is expected to let the visitor edit it
-the way the hero's runner already does.
+`@aprovan/patchwork@0.2.1` does now ship `runScriptInSandbox`, and the panel
+deliberately does not use it. The reasoning is in the header of
+`components/live/script.ts`; the short version is that it is exported from
+patchwork's single entry point, so reaching it costs a compiler load that step 1
+cannot afford, and this page has no credential and no session for a frame
+boundary to protect.
+
+`scriptInput` is the manifest's *default* argument object. The panel merges the
+current pass's handle over it (`{ ...scenario.scriptInput, username }`) and
+passes the result to every step, not just step 1 — steps 2 and 3 use it to name
+what they leave behind. A step that does not destructure `username` is
+unaffected.
 
 ### What a script returns
 
@@ -228,6 +263,24 @@ are token-only — no hard-coded hex, no `dark:` overrides needed.
 Every widget is `min-w-0` at its root and puts wide content in its own
 `overflow-x-auto` container (the step-2 table, the step-4 note `<pre>`), so the
 page body never scrolls horizontally at 375px.
+
+## Where the panel shows these
+
+Two of the panel's regions used to be collapsed tabs and are now permanent, and
+sources should be written for that:
+
+- **The script is always on screen, at the top.** `CodeBlock` chips every
+  `tools.*` member chain and lights up the line whose call is currently in
+  flight (`toolCallLines` maps `namespace.procedure` to a line). Keep each
+  `tools.*` call on **one line** — a call split across lines still highlights,
+  but the chip and the active-line marker read best when the call site is one
+  row.
+- **The widget source is one toggle away**, top-right of the result pane, in the
+  same treatment. Widget sources are read as often as they are run.
+- **The sandbox listing is always on screen**, under the span rail, with rows
+  that changed during the current step marked. A step that writes nothing looks
+  like a step that did nothing; that is intended, and it is another reason every
+  step leaves a per-handle trace.
 
 ## What this folder does not verify
 

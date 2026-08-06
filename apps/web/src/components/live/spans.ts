@@ -28,6 +28,17 @@ export interface Span {
   ms?: number;
   /** Present for calls that crossed the network. */
   httpStatus?: number;
+  /**
+   * True when the call was answered from this tab's own response cache instead
+   * of the network.
+   *
+   * The panel loops, and GitHub gives an anonymous visitor sixty requests an
+   * hour — so a handle is fetched once and every later pass reads the stored
+   * response. That is still a real call through the real proxy and the duration
+   * is still measured, but a rail that showed it as `200 · 0 ms` without saying
+   * why would be reporting a network round trip that did not happen.
+   */
+  cached?: boolean;
 }
 
 let sequence = 0;

@@ -1,5 +1,5 @@
 /**
- * Scenario 3 — Edit.
+ * Scenario 3 — Write files.
  *
  * The turn where the *mounted widget* is the actor. The script only stages the
  * directory and hands over what is already in it; every write and every
@@ -10,19 +10,34 @@
  * spans — different caller.
  */
 
-export const EDIT_SCRIPT_SOURCE = `export default async function main() {
-  // Step 3 is the widget's turn. The script only makes sure the folder exists
-  // and hands over whatever is already in it.
+export const EDIT_SCRIPT_SOURCE = `export default async function main({ username }) {
+  // Step 3 is the widget's turn. The script makes sure the folder exists and
+  // leaves exactly one note behind — the one for this pass — so a panel that
+  // keeps looping keeps adding files rather than rewriting one.
   await tools.sandbox.exec({ command: "mkdir -p notes" });
+
+  const who = username || "run";
+  let summary = "";
+  try {
+    const csv = await tools.vfs.read({ path: "top.csv" });
+    summary = String(csv.content).trim().split("\\n").slice(0, 3).join("\\n");
+  } catch (error) {
+    summary = "top.csv could not be read: " + (error && error.message ? error.message : String(error));
+  }
+
+  await tools.vfs.write({
+    path: "notes/" + who + ".md",
+    content: "# " + who + "\\n\\nRanked at " + new Date().toISOString() + "\\n\\n" + summary + "\\n",
+  });
 
   const listing = await tools.vfs.list({ prefix: "notes", recursive: true });
   const entries = listing.entries.filter((entry) => entry.kind === "file");
 
-  console.log(entries.length + " note(s) already in /work/notes");
+  console.log(entries.length + " note(s) in /work/notes");
 
   return {
-    props: { dir: "notes", initialEntries: entries },
-    note: "Every call after this one comes from the form, not from a script.",
+    props: { dir: "notes", initialEntries: entries, username: who },
+    note: "The script left one note for this pass; every call after it comes from the form.",
   };
 }`;
 
@@ -202,6 +217,11 @@ export default function NoteEditor({ tools, dir, initialEntries, error }) {
             ))}
           </ul>
         ) : null}
+
+        <p className="mt-2 text-xs text-muted-foreground">
+          Two writers, one directory: the step's script leaves one note per pass, and the
+          form above writes whatever you type. Step 4 reads both back.
+        </p>
       </div>
     </div>
   );

@@ -24,6 +24,7 @@
  */
 import {
   createTools,
+  RegistryError,
   type CallEvent,
   type RateLimit,
 } from "../../lib/registry";
@@ -31,6 +32,54 @@ import { loadSandbox } from "./sandbox";
 import { mergeSpan, nextSpanId, type Span, type SpanOrigin } from "./spans";
 
 export type { RateLimit } from "../../lib/registry";
+
+// ---------------------------------------------------------------------------
+// The GitHub response cache
+// ---------------------------------------------------------------------------
+
+/**
+ * Every `github.*` response this tab has already received, keyed by operation
+ * and arguments.
+ *
+ * This exists because the panel loops. GitHub charges an anonymous visitor's IP
+ * sixty requests an hour, and a carousel that re-fetched on every pass would
+ * spend that in about four minutes and then show nothing but 403s. With the
+ * cache the network cost of leaving the tab open is bounded by the size of
+ * `LOOP_HANDLES` — two requests per account, once, and never again.
+ *
+ * A cached answer is still dispatched through the same proxy and still opens
+ * and settles a real span; it is marked `cached` so the rail does not imply a
+ * round trip that did not happen.
+ *
+ * Failures are cached only when repeating them would tell the visitor nothing
+ * new: a rate limit and a 404 are properties of the request, and re-issuing
+ * them every eight seconds would burn the very budget this cache protects. A
+ * network error is not cached, because the network may come back.
+ */
+const responses = new Map<string, Promise<unknown>>();
+
+/** Cleared by the panel's Reset, so a visitor can genuinely start over. */
+export function resetResponseCache(): void {
+  responses.clear();
+}
+
+/** How many distinct GitHub responses this tab is holding. */
+export function cachedResponseCount(): number {
+  return responses.size;
+}
+
+/** Key-order-independent, so `{a,b}` and `{b,a}` are one entry. */
+function cacheKey(operation: string, args: Record<string, unknown>): string {
+  const keys = Object.keys(args).sort();
+  return `${operation}|${keys.map((key) => `${key}=${String(args[key])}`).join("&")}`;
+}
+
+function isWorthCaching(error: unknown): boolean {
+  return (
+    error instanceof RegistryError &&
+    (error.kind === "rate_limit" || error.kind === "not_found")
+  );
+}
 
 /** The flattened call shape every proxy layer on this page agrees on. */
 export type Dispatch = (
@@ -85,12 +134,56 @@ export function createDispatch(options: DispatchOptions): Dispatch {
 
   return async function dispatch(namespace, procedure, args) {
     if (namespace === "github") {
-      const path = [namespace, ...procedure.split(".")];
-      let node: unknown = github;
-      for (const key of path) {
-        node = (node as Record<string, unknown>)[key];
+      const operation = `${namespace}.${procedure}`;
+      const key = cacheKey(operation, args);
+      const hit = responses.get(key);
+
+      if (hit) {
+        // Opened and settled like any other span, with the duration this
+        // lookup actually took, and marked so the rail can say where the
+        // bytes came from.
+        const id = nextSpanId();
+        onSpan({ id, operation, origin, status: "pending", cached: true });
+        const started = performance.now();
+        try {
+          const value = await hit;
+          onSpan({
+            id,
+            operation,
+            origin,
+            status: "ok",
+            ms: Math.round(performance.now() - started),
+            cached: true,
+          });
+          return value;
+        } catch (error) {
+          onSpan({
+            id,
+            operation,
+            origin,
+            status: "error",
+            ms: Math.round(performance.now() - started),
+            cached: true,
+          });
+          throw error;
+        }
       }
-      return (node as (input: Record<string, unknown>) => Promise<unknown>)(args);
+
+      const path = [operation.split(".")[0], ...procedure.split(".")];
+      let node: unknown = github;
+      for (const segment of path) {
+        node = (node as Record<string, unknown>)[segment];
+      }
+      const call = (node as (input: Record<string, unknown>) => Promise<unknown>)(
+        args,
+      );
+      responses.set(key, call);
+      // A failure only stays cached when repeating it would spend budget to
+      // reprint the same sentence — see the header note.
+      void call.catch((error: unknown) => {
+        if (!isWorthCaching(error)) responses.delete(key);
+      });
+      return call;
     }
 
     if (!SANDBOX_NAMESPACES.has(namespace)) {

@@ -1,5 +1,5 @@
 /**
- * Scenario 1 — Fetch.
+ * Scenario 1 — Call an API.
  *
  * The one scenario that must run with *no* WebAssembly loaded: it is a plain
  * `fetch` against api.github.com through the same dispatch table the hero uses
@@ -30,13 +30,24 @@ export const FETCH_SCRIPT_SOURCE = `export default async function main({ usernam
     name: repo.name,
     stars: repo.stargazers_count ?? 0,
   }));
+  const body = JSON.stringify(rows, null, 2);
 
   return {
     // Steps 2–4 read this file. Declaring it rather than writing it is what
     // lets this step run before any WebAssembly has loaded.
-    files: { "repos.json": JSON.stringify(rows, null, 2) },
-    props: { title: \`\${user.login} — stars on recently updated repos\`, repos: rows },
-    note: \`\${rows.length} repos from api.github.com\`,
+    files: {
+      "repos.json": body,
+      // And one archive per handle. The panel's loop hands this script a
+      // different account on every pass, so the directory grows instead of one
+      // file being overwritten four times a minute.
+      ["repos/" + username + ".json"]: body,
+    },
+    props: {
+      title: \`\${user.login} — stars on recently updated repos\`,
+      repos: rows,
+      username,
+    },
+    note: \`\${rows.length} repos from api.github.com, archived as /work/repos/\${username}.json\`,
   };
 }`;
 
@@ -50,7 +61,7 @@ export const FETCH_WIDGET_SOURCE = `
 //   props.repos = [{ name: string, stars: number }] | undefined
 //   props.error = string | undefined   // set when the script threw
 // Compile scope assumed: a bare \`React\` global only.
-export default function StarsChart({ title, repos, error }) {
+export default function StarsChart({ title, repos, username, error }) {
   // No hooks: this component is a function of its props and nothing else.
   if (error) {
     return (
@@ -123,8 +134,9 @@ export default function StarsChart({ title, repos, error }) {
         ))}
       </div>
       <p className="mt-3 text-xs text-muted-foreground">
-        Written to <span className="font-mono">/work/repos.json</span> — step 2 ranks it
-        with awk.
+        Written to <span className="font-mono">/work/repos.json</span>, and kept as{" "}
+        <span className="font-mono">/work/repos/{username || "…"}.json</span> — step 2
+        ranks the first with awk, and the second pile is what grows as the panel loops.
       </p>
     </div>
   );

@@ -1,5 +1,5 @@
 /**
- * Scenario 2 — Transform.
+ * Scenario 2 — Run bash.
  *
  * The first step that needs the interpreter. It runs real `awk` and `sort`
  * inside the WASM shell over the `/work/repos.json` step 1 produced, and leaves
@@ -17,7 +17,7 @@
  * bigger bet on the shell's parser than this page needs to make.
  */
 
-export const TRANSFORM_SCRIPT_SOURCE = `export default async function main() {
+export const TRANSFORM_SCRIPT_SOURCE = `export default async function main({ username }) {
   // repos.json came from step 1. Rank it with the tools that are actually in
   // the image — awk and sort — rather than in JavaScript.
   const ranked = await tools.sandbox.exec({
@@ -44,6 +44,17 @@ export const TRANSFORM_SCRIPT_SOURCE = `export default async function main() {
   });
   const [repoCount, starTotal] = totals.stdout.trim().split(",");
 
+  // One line per pass, appended rather than overwritten. This is the file that
+  // grows while the panel loops through accounts — the ranking above is only
+  // ever the latest one.
+  const ledger = await tools.sandbox.exec({
+    command: [
+      "awk -F, -v who='" + (username || "unknown") + "' '{ stars += $2 } END { print who \\",\\" NR \\",\\" stars + 0 }' top.csv >> runs.csv",
+      "awk 'END { print NR }' runs.csv",
+    ].join("\\n"),
+  });
+  const passes = ledger.exitCode === 0 ? Number(ledger.stdout.trim()) || 0 : 0;
+
   const rows = ranked.stdout.trim().split("\\n").filter(Boolean).map((line) => {
     const cut = line.lastIndexOf(",");
     return { name: line.slice(0, cut), stars: Number(line.slice(cut + 1)) };
@@ -56,8 +67,9 @@ export const TRANSFORM_SCRIPT_SOURCE = `export default async function main() {
       file: "top.csv",
       rows,
       totals: { repos: Number(repoCount), stars: Number(starTotal) },
+      passes,
     },
-    note: \`/work/top.csv — \${repoCount} rows, \${starTotal} stars\`,
+    note: \`/work/top.csv — \${repoCount} rows, \${starTotal} stars; /work/runs.csv now has \${passes} line(s)\`,
   };
 }`;
 
@@ -73,7 +85,7 @@ export const TRANSFORM_WIDGET_SOURCE = `
 //   props.file   = string  // sandbox-relative, e.g. "top.csv"
 //   props.error  = string | undefined
 // Compile scope assumed: a bare \`React\` global only.
-export default function RankTable({ tools, file, rows, totals, error }) {
+export default function RankTable({ tools, file, rows, totals, passes, error }) {
   const { useState, useEffect, useCallback } = React;
   const path = file || "top.csv";
   const [table, setTable] = useState(Array.isArray(rows) ? rows : null);
@@ -198,6 +210,14 @@ export default function RankTable({ tools, file, rows, totals, error }) {
           <span className="text-brand">{totals.repos}</span> repos,{" "}
           <span className="text-brand">{totals.stars}</span> stars — summed by awk, not by
           this component.
+        </p>
+      ) : null}
+
+      {Number(passes) > 0 ? (
+        <p className="mt-1 text-xs text-muted-foreground">
+          <span className="font-mono">/work/runs.csv</span> holds{" "}
+          <span className="text-brand">{Number(passes)}</span> line(s) — one appended per
+          pass, so it grows for as long as this panel keeps running.
         </p>
       ) : null}
     </div>

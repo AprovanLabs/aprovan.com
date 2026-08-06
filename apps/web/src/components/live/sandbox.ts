@@ -92,6 +92,22 @@ export function isInterpreterLoaded(): boolean {
   return client !== undefined;
 }
 
+const ready = new Set<(live: LiveSandbox) => void>();
+
+/**
+ * Fires whenever a sandbox finishes booting — the first time the interpreter
+ * loads, and again after every {@link resetSandbox}.
+ *
+ * The panel's file view needs this because it is always on screen but must
+ * never be the thing that pays for the 6 MB interpreter. It renders "not
+ * started yet" until something else boots the sandbox, and this is how it finds
+ * out that that has happened without polling.
+ */
+export function onSandboxReady(listener: (live: LiveSandbox) => void): () => void {
+  ready.add(listener);
+  return () => ready.delete(listener);
+}
+
 /**
  * The shared sandbox, created on first use and reused after that.
  *
@@ -100,10 +116,16 @@ export function isInterpreterLoaded(): boolean {
  */
 export function loadSandbox(): Promise<LiveSandbox> {
   if (!sandbox) {
-    sandbox = boot().catch((error: unknown) => {
-      sandbox = undefined;
-      throw error;
-    });
+    sandbox = boot().then(
+      (live) => {
+        for (const listener of ready) listener(live);
+        return live;
+      },
+      (error: unknown) => {
+        sandbox = undefined;
+        throw error;
+      },
+    );
   }
   return sandbox;
 }

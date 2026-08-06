@@ -43,6 +43,17 @@ function SpanRow({ span }: { span: Span }) {
           widget
         </span>
       ) : null}
+      {/* A cached answer is a real call with a real duration, but no round
+          trip. Saying so is the difference between a fast rail and a lying
+          one. */}
+      {span.cached ? (
+        <span
+          className="shrink-0 rounded-sm bg-muted px-1 text-[0.625rem] font-medium text-muted-foreground"
+          title="Answered from this tab's response cache — GitHub was called once for these arguments."
+        >
+          cached
+        </span>
+      ) : null}
       {span.httpStatus ? (
         <span
           className={`shrink-0 tabular-nums ${

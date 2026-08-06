@@ -6,10 +6,15 @@
  * at a widget rendering numbers that `awk` computed from a real GitHub
  * response. Nothing here is a fixture, and no entry carries sample data.
  *
- *   1 Fetch     → /work/repos.json    (anonymous api.github.com, no wasm)
- *   2 Transform → /work/top.csv       (awk + sort inside the WASM shell)
- *   3 Edit      → /work/notes/*.md    (a form inside the mounted widget)
- *   4 Report    → —                   (a widget reading all of the above)
+ *   1 Call an API → /work/repos.json  (anonymous api.github.com, no wasm)
+ *   2 Run bash    → /work/top.csv     (awk + sort inside the WASM shell)
+ *   3 Write files → /work/notes/*.md  (a form inside the mounted widget)
+ *   4 Read it back → —                (a widget reading all of the above)
+ *
+ * The titles are deliberately verb phrases in the visitor's terms rather than
+ * pipeline nouns. "Fetch / Transform / Edit / Report" named the *stage*, which
+ * only means something to someone who already knows the shape of the demo; a
+ * first-time reader needs the four buttons to say what pressing them does.
  *
  * `scriptSource` and `widgetSource` are deliberately typed as `string`: they
  * are text this package's `tsc` never parses. The scripts are plain ES2022 and
@@ -44,7 +49,10 @@ export type DetailTab = "script" | "component" | "files";
 
 interface ScenarioBase {
   id: ScenarioId;
-  /** Tab label. One word. */
+  /**
+   * Selector label. A short verb phrase saying what the step *does* — two or
+   * three words, because four of them share one row of a 32rem panel.
+   */
   title: string;
   /** One sentence, shown under the tabs. No trailing period-plus-clause. */
   oneLiner: string;
@@ -114,12 +122,12 @@ export const LIVE_SCENARIOS: readonly LiveScenario[] = [
   {
     id: "fetch",
     kind: "script",
-    title: "Fetch",
+    title: "Call an API",
     oneLiner:
-      "A real anonymous call to api.github.com — no token, no sandbox, no WebAssembly.",
+      "A real, anonymous request to api.github.com made from this tab — no token, no server, no WebAssembly.",
     scriptSource: FETCH_SCRIPT_SOURCE,
     widgetSource: FETCH_WIDGET_SOURCE,
-    produces: ["/work/repos.json"],
+    produces: ["/work/repos.json", "/work/repos/*.json"],
     needsInterpreter: false,
     needsCompiler: false,
     scriptTools: ["github"],
@@ -130,12 +138,12 @@ export const LIVE_SCENARIOS: readonly LiveScenario[] = [
   {
     id: "transform",
     kind: "script",
-    title: "Transform",
+    title: "Run bash",
     oneLiner:
-      "awk and sort rank that JSON inside the WASM shell — the arithmetic is the interpreter's, not JavaScript's.",
+      "awk and sort rank that JSON inside a real bash interpreter compiled to WebAssembly — the arithmetic is the shell's, not JavaScript's.",
     scriptSource: TRANSFORM_SCRIPT_SOURCE,
     widgetSource: TRANSFORM_WIDGET_SOURCE,
-    produces: ["/work/top.csv"],
+    produces: ["/work/top.csv", "/work/runs.csv"],
     needsInterpreter: true,
     needsCompiler: true,
     scriptTools: ["sandbox"],
@@ -146,9 +154,9 @@ export const LIVE_SCENARIOS: readonly LiveScenario[] = [
   {
     id: "edit",
     kind: "widget",
-    title: "Edit",
+    title: "Write files",
     oneLiner:
-      "A form inside the mounted widget writes a file and re-lists the directory — the component makes the calls.",
+      "The component on screen writes a file into the sandbox and re-lists the directory — these calls come from the widget, not from a script.",
     scriptSource: EDIT_SCRIPT_SOURCE,
     widgetSource: EDIT_WIDGET_SOURCE,
     produces: ["/work/notes/*.md"],
@@ -162,9 +170,9 @@ export const LIVE_SCENARIOS: readonly LiveScenario[] = [
   {
     id: "report",
     kind: "widget",
-    title: "Report",
+    title: "Read it back",
     oneLiner:
-      "One widget reads everything the first three steps left in the sandbox and composes it.",
+      "One component reads back every file the first three steps left in the sandbox and composes them into a report.",
     scriptSource: REPORT_SCRIPT_SOURCE,
     widgetSource: REPORT_WIDGET_SOURCE,
     produces: [],
@@ -194,6 +202,30 @@ export interface ScenarioResult {
   /** One honest sentence about what happened, shown beside the span rail. */
   note?: string;
 }
+
+/**
+ * The GitHub handles the panel's loop cycles through, one per pass.
+ *
+ * The loop exists so a visitor watching for a minute sees the *dataset grow*
+ * rather than the same four screens redrawn, and growth needs new input. It is
+ * a fixed, curated list rather than anything random for one reason: GitHub's
+ * anonymous budget is sixty requests an hour per IP, and two requests per
+ * handle over a closed list is a number that can be stated. Six handles is
+ * twelve requests — the whole network cost of leaving this tab open forever,
+ * because every later pass is answered from the in-tab response cache in
+ * `components/live/tools.ts` and marked `cached` on the rail.
+ *
+ * Every account here is long-lived and has public repositories. A handle that
+ * 404s is not a crash — scenario 1 renders the failure like any other.
+ */
+export const LOOP_HANDLES: readonly string[] = [
+  "octocat",
+  "torvalds",
+  "gaearon",
+  "sindresorhus",
+  "yyx990803",
+  "antfu",
+];
 
 export function findScenario(id: string): LiveScenario | undefined {
   return LIVE_SCENARIOS.find((scenario) => scenario.id === id);

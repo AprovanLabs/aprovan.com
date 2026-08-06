@@ -1,5 +1,5 @@
 /**
- * Scenario 4 — Report.
+ * Scenario 4 — Read it back.
  *
  * The payoff. The script does nothing but take a manifest of the sandbox; the
  * mounted widget then reads the bodies itself — `repos.json` from step 1,
@@ -47,11 +47,13 @@ export default function RunReport({ tools, files, error }) {
   const [repos, setRepos] = useState(null);
   const [top, setTop] = useState(null);
   const [note, setNote] = useState(null);
+  const [runs, setRuns] = useState(null);
   const [problems, setProblems] = useState([]);
   const [phase, setPhase] = useState("loading");
 
   const manifest = Array.isArray(files) ? files : [];
   const paths = manifest.map((entry) => String(entry.path));
+  const archives = paths.filter((path) => path.indexOf("repos/") === 0);
   // A stable primitive to key the effect on, so a re-render carrying an equal
   // but freshly-built array does not re-issue every read.
   const manifestKey = paths.join("|");
@@ -106,6 +108,17 @@ export default function RunReport({ tools, files, error }) {
           const stars = rows.reduce((sum, row) => sum + row.stars, 0);
           if (live) setTop({ rows: rows, stars: stars });
         }, fail("top.csv")),
+      );
+    }
+
+    if (known.indexOf("runs.csv") === -1) {
+      setRuns(null);
+    } else {
+      jobs.push(
+        read("runs.csv").then((text) => {
+          const lines = text.trim().split("\\n").filter(Boolean);
+          if (live) setRuns({ count: lines.length, last: lines[lines.length - 1] || "" });
+        }, fail("runs.csv")),
       );
     }
 
@@ -209,6 +222,25 @@ export default function RunReport({ tools, files, error }) {
                   </li>
                 ))}
               </ol>
+            </div>
+          ),
+        )}
+
+        {section(
+          "Every pass, appended",
+          "/work/runs.csv",
+          runs === null ? (
+            missing(2)
+          ) : (
+            <div className="min-w-0">
+              <p className="text-sm text-muted-foreground">
+                <span className="text-brand">{runs.count}</span> pass(es) recorded,{" "}
+                <span className="text-brand">{archives.length}</span> account(s) archived
+                under <span className="font-mono text-xs">/work/repos/</span>.
+              </p>
+              <p className="mt-1 min-w-0 truncate font-mono text-xs text-muted-foreground">
+                last: {runs.last || "—"}
+              </p>
             </div>
           ),
         )}

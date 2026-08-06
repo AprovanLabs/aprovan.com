@@ -18,8 +18,8 @@ importers:
         specifier: 0.1.0
         version: 0.1.0
       '@aprovan/patchwork':
-        specifier: 0.2.0
-        version: 0.2.0
+        specifier: 0.2.1
+        version: 0.2.1
       '@aprovan/ui':
         specifier: ^0.3.0
         version: 0.3.0(@types/react-dom@19.2.3(@types/react@19.2.17))(@types/react@19.2.17)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
@@ -77,8 +77,8 @@ packages:
     resolution: {integrity: sha512-9Mc9NSQXW3DR2TvTdlnOErW5g+BzeAauBRGxXOtX+nsKoi0QUMAAi/bNlecEZSK44Z+78kWTfBq68ROj+xR+UQ==}
     hasBin: true
 
-  '@aprovan/patchwork@0.2.0':
-    resolution: {integrity: sha512-BPIyVg/wplJ0iNqqZov2svk6cISP70R7zo02Ekz+xhULFQP0nbM3vI+k/TzJSsDHmOJxoOcnfywTSiX2N+BgIA==}
+  '@aprovan/patchwork@0.2.1':
+    resolution: {integrity: sha512-uwZBCETQozcCnXJVybMymmK2BJ7otb2llKp9tZJHLInM/aDKEcJV8nIAYymouInmqvhmKPV+wrsUvLBMiHL8lw==}
     engines: {node: '>=20.0.0'}
 
   '@aprovan/ui@0.3.0':
@@ -1513,6 +1513,10 @@ packages:
   '@utdk/keyvalue@0.2.1':
     resolution: {integrity: sha512-DhdU5Qk3WDw1ZxwI2GbBMjAAzB1I0cPPuh6hoXQpqh4Rna02aHjBDy8gSLbKFe8kaXWdkmagxPwMpGO7HphqUQ==}
 
+  '@utdk/remote@0.1.5':
+    resolution: {integrity: sha512-vO9uXzsvMD+FDFnN2eAHvldgz0V0+webExEa9tytDOKtTwnfL+9yOWRB3hAnco0Y1gXBdHvKbgJY4nkea/Bw4Q==}
+    engines: {node: '>=20.0.0'}
+
   '@utdk/sandbox@0.2.1':
     resolution: {integrity: sha512-VIPYgt5VmtKXQqGny1Ib28KMoT7LQYZ1IZsRr1LMVOLouHAf1uRrsMm0BLc7MkJP56lXC4wwyYKO3/33aVwyhQ==}
 
@@ -1956,8 +1960,9 @@ snapshots:
     dependencies:
       '@aws-sdk/client-ssm': 3.1090.0
 
-  '@aprovan/patchwork@0.2.0':
+  '@aprovan/patchwork@0.2.1':
     dependencies:
+      '@utdk/remote': 0.1.5
       esbuild-wasm: 0.27.7
       zod: 3.25.76
 
@@ -3580,6 +3585,8 @@ snapshots:
     dependencies:
       '@aws-sdk/client-dynamodb': 3.1104.0
       '@aws-sdk/lib-dynamodb': 3.1104.0(@aws-sdk/client-dynamodb@3.1104.0)
+
+  '@utdk/remote@0.1.5': {}
 
   '@utdk/sandbox@0.2.1': {}
 
