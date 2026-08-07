@@ -171,22 +171,56 @@ export default function HomePage() {
             gateway.
           </p>
 
-          {/* The three layers. Each row owns its own `overflow-x-auto`: these
-              are single unwrapped statements, and a line that sizes its own
-              container is how the whole document ends up scrolling sideways at
-              375 px. */}
-          <ul className="mt-8 divide-y rounded-lg border bg-muted/40">
+          {/* The three layers.
+              ---------------------------------------------------------------
+              Layout, and why it is not `justify-between` any more.
+
+              These rows used to spread `code … label … count` across the whole
+              48rem measure, which put the code hard left and the count hard
+              right with a third of the row empty between them — three separate
+              things to read, at three unrelated x positions, none of which
+              lined up with the row above.
+
+              So the box hugs its content instead of stretching to the hero's
+              measure: from `md` up the row is a two-column grid whose first
+              track is fixed at 24rem — a shade wider than the longest of the
+              three calls — and whose second holds the label and its count as
+              one left-aligned group. That gets all three requirements at once.
+              The code lines share a left edge (they always did) *and* a right
+              boundary, the labels start at the same x on every row, and the eye
+              travels one short hop from the end of a call to the phrase
+              explaining it rather than the width of the page. The right-hand
+              real estate the layout gives back is simply not claimed: `w-fit`
+              stops the border at the content, which reads as a unit next to a
+              `max-w-xl` subhead rather than a table someone forgot to fill.
+
+              A fixed first track is what makes the second column align across
+              rows — three per-row `max-content` tracks would each size to their
+              own line. 24rem is measured, not guessed: the longest call is
+              ~23.2rem at `sm:text-sm`, so nothing scrolls at or above `md`.
+              Below `md` the container is too narrow for a fixed track, so the
+              row falls back to the previous flex — and below `sm` to a stack.
+
+              Each row still owns its own `overflow-x-auto`: these are single
+              unwrapped statements, and a line that sizes its own container is
+              how the whole document ends up scrolling sideways at 375 px. */}
+          <ul className="mt-8 w-full divide-y overflow-hidden rounded-lg border bg-muted/40 md:w-fit">
             {LAYERS.map((layer) => (
               <li
-                className="flex min-w-0 flex-col gap-1.5 px-3 py-2.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-6"
+                className="flex min-w-0 flex-col gap-1.5 px-3 py-2.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-6 md:grid md:grid-cols-[24rem_minmax(0,1fr)] md:gap-x-5"
                 key={layer.code}
               >
                 <span className="min-w-0 overflow-x-auto">
                   <CodeLine className="text-xs sm:text-sm" source={layer.code} />
                 </span>
-                <span className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
+                {/* `justify-between` inside the *label* cell, not across the
+                    row: the cell is only as wide as the widest of the three
+                    label groups, so pushing the count to its right edge costs
+                    about 20 px of travel and buys the box a straight right
+                    margin down all three counts. */}
+                <span className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground md:justify-between">
                   {layer.label}
-                  <span className="rounded-full border px-2 py-0.5 text-[0.6875rem]">
+                  <span className="shrink-0 rounded-full border px-2 py-0.5 text-[0.6875rem]">
                     {layer.count}
                   </span>
                 </span>

@@ -51,9 +51,9 @@ export const FETCH_SCRIPT_SOURCE = `export default async function main({ usernam
 
 export const FETCH_WIDGET_SOURCE = `
 // Bar chart of the star counts step 1 fetched. Pure view: it renders
-// \`props\` and calls no tools, which is why the panel may render this
-// scenario's result without loading the compiler at all (manifest:
-// needsCompiler = false).
+// \`props\` and calls no tools (manifest: needsCompiler = false), so the
+// panel's own uncompiled rendering of this step loses nothing but the
+// renderer — there is no button here for a still to be missing.
 //
 // Contract assumed (see live-scenarios/README.md):
 //   props.title = string | undefined

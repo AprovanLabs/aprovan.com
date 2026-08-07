@@ -75,10 +75,15 @@ interface ScenarioBase {
    */
   needsInterpreter: boolean;
   /**
-   * False when the scenario's result can be shown without the 13.5 MB
-   * esbuild-wasm compiler — i.e. the widget is a pure function of props and
-   * makes no tool calls, so the panel may render `result.props` with its own
-   * markup first and swap the compiled widget in once the compiler is warm.
+   * True when compiling this scenario's widget buys something the page cannot
+   * draw: the widget makes tool calls of its own, so uncompiled it is a still
+   * of the run rather than a thing you can press.
+   *
+   * It is **not** a trigger. Nothing in the panel compiles on account of this
+   * flag — see `shouldCompile` in `LivePanel.tsx`. Every scenario's result is
+   * rendered from `result.props` by the panel's own markup until a visitor
+   * presses Compile, which is what keeps esbuild's 13.5 MB off the autoplay
+   * path. All this decides is how that button is worded.
    */
   needsCompiler: boolean;
   /** Namespaces the *script* calls. Drives which spans the rail should expect. */

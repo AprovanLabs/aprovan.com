@@ -262,19 +262,43 @@ export function highlightLines(source: string): Piece[][] {
 }
 
 /**
- * A run of highlighted pieces. Extracted so that {@link Row} and
- * {@link CodeLine} cannot drift: the `tools.*` brand chip is the one visual
- * the hero borrows from the panel, and two copies of that class string is
- * exactly how it would stop matching.
+ * How hard a `tools.*` chain is pushed.
+ *
+ *   - `"chip"` — the brand wash. It earns its place in the panel's listing,
+ *     where it marks the call sites the reader is meant to watch light up as
+ *     spans arrive, and where the active-line tint is a *second* brand wash
+ *     that only reads as "this line is running" against chipped neighbours.
+ *   - `"plain"` — weight only. The hero's three lines are the first coloured
+ *     thing on the page and there is no run to follow, so a red wash there does
+ *     not mark a call site, it shouts; `tools.github.repos.listForUser` chipped
+ *     in brand red reads as an error message. The chain keeps its ordinary
+ *     namespace/call colours and gains a little weight, which is enough to hold
+ *     it together as one object.
  */
-function Pieces({ pieces }: { pieces: Piece[] }) {
+export type ToolEmphasis = "chip" | "plain";
+
+/**
+ * A run of highlighted pieces. Extracted so that {@link Row} and
+ * {@link CodeLine} cannot drift: the `tools.*` treatment is the one visual the
+ * hero borrows from the panel, and two copies of that class string is exactly
+ * how it would stop matching.
+ */
+function Pieces({
+  pieces,
+  emphasis = "chip",
+}: {
+  pieces: Piece[];
+  emphasis?: ToolEmphasis;
+}) {
   return (
     <>
       {pieces.map((piece, index) => (
         <span
           className={
             piece.tool
-              ? `rounded-[2px] bg-brand/15 font-semibold ${piece.className}`
+              ? emphasis === "chip"
+                ? `rounded-[2px] bg-brand/15 font-semibold ${piece.className}`
+                : `font-medium ${piece.className}`
               : piece.className
           }
           key={index}
@@ -291,6 +315,10 @@ function Pieces({ pieces }: { pieces: Piece[] }) {
  * scroll box and no active-line machinery — for the hero's three layer lines,
  * which are single calls rather than a listing.
  *
+ * Defaults to `emphasis="plain"`: every caller of this component is a standalone
+ * line outside the panel, and outside the panel the brand chip has no run to
+ * point at. Pass `"chip"` to borrow the listing's treatment deliberately.
+ *
  * The caller owns the overflow: a hero line is one long unwrapped statement,
  * and letting it size its own container is how the document ends up scrolling
  * sideways on a phone.
@@ -298,14 +326,16 @@ function Pieces({ pieces }: { pieces: Piece[] }) {
 export function CodeLine({
   source,
   className = "",
+  emphasis = "plain",
 }: {
   source: string;
   className?: string;
+  emphasis?: ToolEmphasis;
 }) {
   const [pieces = []] = highlightLines(source);
   return (
     <code className={`whitespace-pre font-mono ${className}`}>
-      <Pieces pieces={pieces} />
+      <Pieces emphasis={emphasis} pieces={pieces} />
     </code>
   );
 }

@@ -26,9 +26,9 @@
  *      widget as `props.error`, which every scenario source renders as content.
  *      A rate-limited visitor gets told, and steps 2–4 still run against
  *      whatever the sandbox already holds.
- *   5. **The loop has two gears, and the expensive one is opt-in.** See
- *      {@link Loop} — this is the single most important thing in the file, and
- *      the one a well-meaning edit is most likely to undo.
+ *   5. **The loop advances, and the compiler is opt-in.** See {@link Loop} —
+ *      this is the single most important thing in the file, and the one a
+ *      well-meaning edit is most likely to undo.
  *   6. **New data every pass.** The loop hands step 1 a different account from
  *      `LOOP_HANDLES` on every cycle, so the sandbox accumulates
  *      `repos/<handle>.json`, `notes/<handle>.md` and a growing `runs.csv`
@@ -98,32 +98,39 @@ type Phase = "idle" | "running" | "ready";
 type ResultView_ = "result" | "source";
 
 /**
- * The loop's two gears.
+ * The loop, and what it is allowed to download.
  *
- * This is the resolution of a real regression: autoplay used to advance through
- * every step on its own, which meant a visitor who left the tab open silently
- * downloaded the 6 MB interpreter at about t+12s and 13.5 MB of esbuild
- * shortly after. Measured 6.36 MB transferred with **zero interaction** on a
- * page whose first paint is ~150 kB. Turning autoplay off fixed the bytes and
- * lost the motion.
+ * There is one gear now, and it advances 1→2→3→4. It used to have two, because
+ * advancing on its own once meant a visitor who left the tab open silently
+ * downloaded the 6 MB interpreter *and* 13.5 MB of esbuild — 6.36 MB measured
+ * with zero interaction, on a page whose first paint is ~150 kB. The fix at the
+ * time was to cycle step 1 alone and hide the rest behind a click, which held
+ * the bytes down and lost the demonstration.
  *
- *   - `"free"` — the gear an idle visitor gets. It cycles step 1 alone, handing
- *     it a new account each pass. Step 1 is `needsInterpreter: false` and
- *     `needsCompiler: false`, so this gear cannot load WebAssembly even if it
- *     runs all afternoon; its whole network cost is two anonymous GETs per
- *     handle, once, and the response cache serves every pass after that. It
- *     starts only when an IntersectionObserver says the panel is actually on
- *     screen, and never under `prefers-reduced-motion`.
- *   - `"full"` — all four steps on a loop, entered only by an explicit click.
- *     That click is the gate: nothing in this panel fetches WebAssembly until a
- *     visitor asks for it. The download is disclosed on the control's own
- *     label and tooltip rather than in a paragraph under the panel — a
- *     paragraph explains the 19 MB, it does not gate it, and the gate is the
- *     part that matters.
+ * The split is gone; the budget is not. What replaced it is a cheaper line, and
+ * it is the thing to preserve:
+ *
+ *   - **The loop may load the interpreter. It may never load the compiler.**
+ *     Step 2 is `needsInterpreter: true`, so advancing to it fetches the 6 MB
+ *     bashkit binary once per tab — that is the price of a carousel that runs
+ *     `awk` for real, and it is disclosed on the control until it has been paid.
+ *     esbuild's 13.5 MB is *not* on that path: see `shouldCompile` below, which
+ *     asks only whether the compiler is already resident or the visitor pressed
+ *     a Compile button. Every scenario's result is drawn by {@link ResultView}
+ *     from the props its script returned until then, exactly the way step 1's
+ *     always was. Re-adding `scenario.needsCompiler` to that condition is the
+ *     one-token edit that would put 13.5 MB back on autoplay.
+ *   - **`"on"` is the initial state**, not something the observer switches into,
+ *     so the control reads Pause from first paint — which is what it is. The
+ *     IntersectionObserver still gates the *first run*, so a panel below the
+ *     fold makes no requests at all until it is scrolled to.
  *   - `"off"` — any pointer interaction anywhere in the panel, per the original
  *     rule that the panel must never move out from under someone using it.
+ *
+ * `prefers-reduced-motion` still parks it on step 1 — now until the visitor
+ * presses play, which is the one input that outranks the setting.
  */
-type Loop = "off" | "free" | "full";
+type Loop = "off" | "on";
 
 // ---------------------------------------------------------------------------
 // Failure copy — what went wrong, and nothing else
@@ -225,10 +232,29 @@ export function LivePanel({ className = "" }: { className?: string }) {
   const [queued, setQueued] = useState<string[]>([]);
   const [generation, setGeneration] = useState(0);
 
-  const [loop, setLoop] = useState<Loop>("off");
+  // Armed from first paint. The observer decides *when* the first run happens;
+  // it does not decide whether the panel is playing, so the control can say
+  // "Pause" honestly before the panel has scrolled into view.
+  const [loop, setLoop] = useState<Loop>("on");
   const [cycle, setCycle] = useState(0);
   const [floor, setFloor] = useState(0);
   const reduced = useReducedMotion();
+  /**
+   * A press of the play control, which outranks `prefers-reduced-motion`.
+   *
+   * The setting decides the *default*, and the default it gets is stillness.
+   * But a visitor who then presses play has asked for motion in so many words,
+   * and a control that visibly does nothing when pressed is worse for that
+   * visitor than the motion they just requested.
+   */
+  const [motionOptIn, setMotionOptIn] = useState(false);
+
+  /**
+   * Whether the panel is actually advancing — the state the control reports.
+   * `loop` alone would have it saying "Pause" under reduced motion while the
+   * panel sat still on step 1.
+   */
+  const looping = loop === "on" && (!reduced || motionOptIn);
 
   const host = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLDivElement>(null);
@@ -297,8 +323,11 @@ export function LivePanel({ className = "" }: { className?: string }) {
       setView("result");
       // The log box sits directly under the script it belongs to; leaving the
       // previous step's output there while a new one runs reads as this step's
-      // output.
+      // output. The same is true of the result now that the loop advances:
+      // holding step 1's chart under a "Step 2 · Run bash" listing while the
+      // interpreter downloads would caption real data with the wrong step.
       setLogs([]);
+      setInputs({});
       // Only spans this run emits should light up a line in the listing on
       // screen, and only this run's writes should mark a file row as changed.
       setFloor(lastSpanId.current);
@@ -386,12 +415,13 @@ export function LivePanel({ className = "" }: { className?: string }) {
       setLogs(logsById.current.get(scenario.id) ?? []);
       setProblems(trouble);
 
-      // Compile when the scenario's widget makes its own tool calls (only the
-      // compiled component will do), when the compiler is resident anyway, or
-      // when the visitor asked. Otherwise the result is drawn by the page and
-      // the source view says so.
-      const shouldCompile =
-        scenario.needsCompiler || isCompilerLoaded() || forced.current.has(scenario.id);
+      // Compile when the compiler is resident anyway, or when the visitor
+      // pressed Compile. Nothing else — and in particular not
+      // `scenario.needsCompiler`, which is what used to make advancing to step 2
+      // fetch 13.5 MB of esbuild. Until a visitor asks, every result is drawn by
+      // the page from the props the script returned, and the header says
+      // "Not compiled" rather than implying otherwise.
+      const shouldCompile = isCompilerLoaded() || forced.current.has(scenario.id);
 
       if (!shouldCompile) {
         mounted.current?.unmount();
@@ -439,11 +469,12 @@ export function LivePanel({ className = "" }: { className?: string }) {
     [emit, flushDeclaredFiles],
   );
 
-  // First run when the panel is on screen, and the free gear with it. Step 1 is
-  // a pair of anonymous GETs and nothing else — no interpreter, no compiler —
-  // so it is cheap enough to start without being asked, and a still hero is a
-  // worse one. `started` makes this once-per-mount regardless of how often the
-  // effect is re-created.
+  // First run when the panel is on screen. Step 1 is a pair of anonymous GETs
+  // and nothing else — no interpreter, no compiler — so it is cheap enough to
+  // start without being asked, and a still hero is a worse one. The observer
+  // gates only this first run: it is what keeps a panel that is never scrolled
+  // to from making any request at all. `started` makes it once-per-mount
+  // regardless of how often the effect is re-created.
   useEffect(() => {
     const node = root.current;
     if (!node || started.current) return;
@@ -454,30 +485,24 @@ export function LivePanel({ className = "" }: { className?: string }) {
         if (started.current) return;
         started.current = true;
         void go(0);
-        if (!reduced) setLoop("free");
       },
       { rootMargin: "0px" },
     );
     observer.observe(node);
     return () => observer.disconnect();
-  }, [go, reduced]);
+  }, [go]);
 
-  // The loop's clock. `free` re-runs step 1 with the next account; `full` walks
-  // 1→4 and takes the next account when it wraps.
+  // The loop's clock: walk 1→4, and take the next account when it wraps.
   useEffect(() => {
-    if (loop === "off" || reduced || phase !== "ready") return;
+    if (!looping || phase !== "ready") return;
     const dwell = index === 0 ? FIRST_DWELL_MS : DWELL_MS;
     const timer = window.setTimeout(() => {
-      if (loop === "free") {
-        setCycle((value) => value + 1);
-        return;
-      }
       const next = (index + 1) % LIVE_SCENARIOS.length;
       if (next === 0) setCycle((value) => value + 1);
       else void go(next);
     }, dwell);
     return () => window.clearTimeout(timer);
-  }, [loop, reduced, phase, index, cycle, go]);
+  }, [looping, phase, index, cycle, go]);
 
   // A new cycle means a new account. Cycle 0 is the one the observer ran.
   useEffect(() => {
@@ -587,7 +612,6 @@ export function LivePanel({ className = "" }: { className?: string }) {
 
   const scenario = LIVE_SCENARIOS[index] as LiveScenario | undefined;
   const running = phase === "running";
-  const looping = loop !== "off" && !reduced;
 
   /** `namespace.procedure` → the line of the script that calls it. */
   const callLines = useMemo(
@@ -656,37 +680,40 @@ export function LivePanel({ className = "" }: { className?: string }) {
           })}
         </div>
         <div className="ml-auto flex shrink-0 items-center gap-1">
-          {/* `title` never fires on a touch device, so a tooltip-only
-              disclosure means a phone visitor taps play and gets 19 MB with no
-              warning at all. This is the number itself, not a sentence about
-              it — it disappears once the download has happened. */}
-          {loop !== "full" ? (
-            <span className="mr-1 text-[0.6875rem] tabular-nums text-muted-foreground">
-              19 MB
+          {/* The only download the loop makes on its own, disclosed until it has
+              been made. `title` never fires on a touch device, so a tooltip-only
+              disclosure means a phone visitor is told nothing at all; this is
+              the number itself, next to the control that stops it. It vanishes
+              once the interpreter is resident, because from then on the loop
+              costs nothing — esbuild's 13.5 MB is behind the Compile button and
+              is never on this path. `filesState` leaves "cold" exactly when the
+              binary has landed. */}
+          {filesState === "cold" ? (
+            <span
+              className="mr-1 text-[0.6875rem] tabular-nums text-muted-foreground"
+              title="Step 2 runs bash for real, so reaching it downloads the 6 MB interpreter once."
+            >
+              6 MB
             </span>
           ) : null}
           <button
-            // The 19 MB is the one fact a control can't demonstrate before it
-            // is pressed, so it lives on the control itself rather than in a
-            // paragraph underneath the panel.
-            aria-label={
-              loop === "full"
-                ? "Pause"
-                : "Run all four steps (downloads 19 MB of WebAssembly)"
-            }
-            aria-pressed={loop === "full"}
-            title={
-              loop === "full"
-                ? "Pause"
-                : "Run all four steps — downloads 19 MB of WebAssembly"
-            }
+            aria-label={looping ? "Pause" : "Play"}
+            aria-pressed={looping}
+            title={looping ? "Pause" : "Play"}
             className={`inline-flex size-7 items-center justify-center rounded-md border transition-colors hover:border-brand hover:text-foreground ${
-              loop === "full" ? "border-brand text-brand" : "text-muted-foreground"
+              looping ? "border-brand text-brand" : "text-muted-foreground"
             }`}
-            onClick={() => setLoop((value) => (value === "full" ? "off" : "full"))}
+            // Pressing play is an explicit request for motion, so it lifts the
+            // `prefers-reduced-motion` veto as well as arming the loop —
+            // otherwise the control would be inert for exactly the visitor who
+            // just asked it to run.
+            onClick={() => {
+              setMotionOptIn(true);
+              setLoop(looping ? "off" : "on");
+            }}
             type="button"
           >
-            {loop === "full" ? (
+            {looping ? (
               <Pause aria-hidden className="size-3.5" />
             ) : (
               <Play aria-hidden className="size-3.5" />
@@ -809,20 +836,32 @@ export function LivePanel({ className = "" }: { className?: string }) {
               {view === "source" && scenario ? (
                 <div className="min-w-0">
                   <CodeBlock source={scenario.widgetSource} />
-                  {compiled ? null : (
-                    <button
-                      className="mt-2 shrink-0 rounded-md border px-2.5 py-1 text-[0.6875rem] font-medium transition-colors hover:border-brand disabled:opacity-50"
-                      disabled={running}
-                      onClick={() => {
-                        forced.current.add(scenario.id);
-                        void go(index);
-                      }}
-                      type="button"
-                    >
-                      Compile it (13.5 MB)
-                    </button>
-                  )}
                 </div>
+              ) : null}
+
+              {/* The 13.5 MB gate, and the only way into it. It used to live
+                  under the Source tab alone, which was fine while
+                  `needsCompiler` compiled steps 2–4 on its own; now that nothing
+                  does, a button only a visitor who switched tabs can find would
+                  mean the mounted-widget half of the demo is effectively gone.
+                  It sits under both panes instead, disclosing the download on
+                  its own face. The wording is the manifest's `needsCompiler`:
+                  on a step whose widget calls tools of its own, compiling
+                  changes what the panel can do, not just who drew it. */}
+              {scenario && !compiled ? (
+                <button
+                  className="mt-3 shrink-0 rounded-md border px-2.5 py-1 text-[0.6875rem] font-medium transition-colors hover:border-brand disabled:opacity-50"
+                  disabled={running}
+                  onClick={() => {
+                    forced.current.add(scenario.id);
+                    void go(index);
+                  }}
+                  type="button"
+                >
+                  {scenario.needsCompiler
+                    ? "Run the real component (13.5 MB)"
+                    : "Compile it (13.5 MB)"}
+                </button>
               ) : null}
             </div>
           </div>
