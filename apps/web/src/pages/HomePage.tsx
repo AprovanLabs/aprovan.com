@@ -2,17 +2,73 @@
  * aprovan.com home — the Aprovan Registry launch page.
  *
  * Positioned as a developer tool, not an agency: the hero states what the
- * product does, the code sample proves it, and the first CTA is the playground.
+ * product does, three code lines prove it, and the Live panel below runs it.
  * Client work lives at /work.
  */
 import { ArrowRight, Boxes, Github, KeyRound, Linkedin, Repeat } from "lucide-react";
 import { CopyCommand } from "../components/CopyCommand";
+import { CodeLine } from "../components/live/CodeBlock";
 import { LivePanel } from "../components/live/LivePanel";
 import { DISCUSSIONS_URL, GITHUB_URL, SiteLayout } from "../components/SiteLayout";
 import Folderol from "../components/Folderol";
 import logoText from "../resources/logo/logo-text.svg";
 
 const INSTALL = "npx @aprovan/workspace start";
+
+// ---------------------------------------------------------------------------
+// The three layers.
+//
+// `tools.*` is one namespace tree with three quite different things behind it,
+// and the hero used to flatten all three into a single sentence about "56
+// providers". They are shown rather than described, because every prose
+// attempt at this has been cut:
+//
+//   1. a **provider** — someone else's API, generated; you add a credential
+//      once and the gateway injects it server-side at dispatch;
+//   2. an **interface** — one contract, several possible implementations, with
+//      a binding deciding which vendor executes the call;
+//   3. a **native service** — ours, one implementation, no credential, which is
+//      why the panel below this can run for a visitor who has not signed in.
+//
+// Every count here was verified against the registry checkout, not copied
+// forward. Do not edit one without re-deriving it:
+//
+//   56 providers  — `getRegistryCatalog()` reports 57 entries of kind
+//                   "provider"; one of them is `@utdk/common`, the shared
+//                   runtime helper rather than a provider.
+//    9 interfaces — `getContracts()`, and nine `@utdk/*` contract packages
+//                   under `packages/contracts/` published to npm.
+//   14 services   — `CORE_SERVICE_NAMES` in the gateway's service kernel.
+//
+// The subhead's old "10,329 operations" was stale by ~360 and is gone rather
+// than guessed at; the catalog figure on the "How it works" card (2,566 specs)
+// still checks out exactly.
+// ---------------------------------------------------------------------------
+
+interface Layer {
+  /** A real call — argument names match the operation's own required params. */
+  code: string;
+  label: string;
+  count: string;
+}
+
+const LAYERS: Layer[] = [
+  {
+    code: "tools.github.repos.listForUser({ username })",
+    label: "one credential, then call",
+    count: "56 providers",
+  },
+  {
+    code: "tools.sql.query({ sql })",
+    label: "one contract, your vendor",
+    count: "9 interfaces",
+  },
+  {
+    code: "tools.vfs.write({ path, content })",
+    label: "ours, nothing to connect",
+    count: "14 services",
+  },
+];
 
 // ---------------------------------------------------------------------------
 // How it works — the mechanism, for a reader deciding whether the claim is real
@@ -111,16 +167,44 @@ export default function HomePage() {
             Every API is an SDK.
           </h1>
           <p className="mt-6 max-w-xl text-lg text-muted-foreground">
-            Your agent writes code, not tool calls. 56 providers, 10,329
-            operations, generated into typed TypeScript. Credentials never leave
-            your gateway.
+            Your agent writes code, not tool calls. Credentials never leave your
+            gateway.
           </p>
+
+          {/* The three layers. Each row owns its own `overflow-x-auto`: these
+              are single unwrapped statements, and a line that sizes its own
+              container is how the whole document ends up scrolling sideways at
+              375 px. */}
+          <ul className="mt-8 divide-y rounded-lg border bg-muted/40">
+            {LAYERS.map((layer) => (
+              <li
+                className="flex min-w-0 flex-col gap-1.5 px-3 py-2.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-6"
+                key={layer.code}
+              >
+                <span className="min-w-0 overflow-x-auto">
+                  <CodeLine className="text-xs sm:text-sm" source={layer.code} />
+                </span>
+                <span className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
+                  {layer.label}
+                  <span className="rounded-full border px-2 py-0.5 text-[0.6875rem]">
+                    {layer.count}
+                  </span>
+                </span>
+              </li>
+            ))}
+          </ul>
+
+          {/* No "Try the playground" button: the Live panel below *is* the
+              playground, it needs no sign-in, and the link pointed at
+              /registry/ — a first-time visitor sent to @utdk package docs comes
+              away thinking this is a package registry. /registry/ stays in the
+              nav and the footer, where someone looking for it will look. */}
           <div className="mt-8 flex flex-wrap items-center gap-3">
             <a
               className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
-              href="/registry/"
+              href="/chat/"
             >
-              Try the playground
+              Open the app
               <ArrowRight className="size-4" />
             </a>
             <CopyCommand className="w-auto" command={INSTALL} />

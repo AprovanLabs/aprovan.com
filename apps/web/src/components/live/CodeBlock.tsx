@@ -261,6 +261,55 @@ export function highlightLines(source: string): Piece[][] {
   return rows;
 }
 
+/**
+ * A run of highlighted pieces. Extracted so that {@link Row} and
+ * {@link CodeLine} cannot drift: the `tools.*` brand chip is the one visual
+ * the hero borrows from the panel, and two copies of that class string is
+ * exactly how it would stop matching.
+ */
+function Pieces({ pieces }: { pieces: Piece[] }) {
+  return (
+    <>
+      {pieces.map((piece, index) => (
+        <span
+          className={
+            piece.tool
+              ? `rounded-[2px] bg-brand/15 font-semibold ${piece.className}`
+              : piece.className
+          }
+          key={index}
+        >
+          {piece.text}
+        </span>
+      ))}
+    </>
+  );
+}
+
+/**
+ * One statement, styled like a {@link CodeBlock} row but with no gutter, no
+ * scroll box and no active-line machinery — for the hero's three layer lines,
+ * which are single calls rather than a listing.
+ *
+ * The caller owns the overflow: a hero line is one long unwrapped statement,
+ * and letting it size its own container is how the document ends up scrolling
+ * sideways on a phone.
+ */
+export function CodeLine({
+  source,
+  className = "",
+}: {
+  source: string;
+  className?: string;
+}) {
+  const [pieces = []] = highlightLines(source);
+  return (
+    <code className={`whitespace-pre font-mono ${className}`}>
+      <Pieces pieces={pieces} />
+    </code>
+  );
+}
+
 function Row({
   pieces,
   number,
@@ -290,18 +339,7 @@ function Row({
       </span>
       <span className="min-w-0 whitespace-pre">
         {pieces.length === 0 ? " " : null}
-        {pieces.map((piece, index) => (
-          <span
-            className={
-              piece.tool
-                ? `rounded-[2px] bg-brand/15 font-semibold ${piece.className}`
-                : piece.className
-            }
-            key={index}
-          >
-            {piece.text}
-          </span>
-        ))}
+        <Pieces pieces={pieces} />
       </span>
     </div>
   );
