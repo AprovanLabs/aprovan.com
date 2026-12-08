@@ -40,9 +40,9 @@ fi
 # so these excludes must come AFTER any --include to actually protect the
 # prefixes (a trailing --include "*.html" would otherwise re-include them
 # as deletion candidates).
-PROTECTED=(--exclude "chat/*" --exclude "registry/*")
+PROTECTED=(--exclude "chat/*" --exclude "registry/*" --exclude "lab/*")
 
-log "Syncing $DIST_DIR → s3://$WEB_BUCKET/ (protecting chat/, registry/)"
+log "Syncing $DIST_DIR → s3://$WEB_BUCKET/ (protecting chat/, registry/, lab/)"
 # Fingerprinted assets: long-cache. HTML: always revalidate. Each pass owns a
 # disjoint set of files, because `s3 sync` skips objects it has already
 # uploaded — a later pass cannot re-stamp what an earlier one put there.
