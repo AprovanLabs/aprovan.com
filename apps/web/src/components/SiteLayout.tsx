@@ -4,6 +4,7 @@
  * drift apart.
  */
 import { AppHeader, type AppNavLink } from "@aprovan/ui/shell";
+import { useCoordinatorLinks } from "@/lib/coordinator";
 import { HeaderSession } from "./HeaderSession";
 
 /** Source for the registry/UTDK packages — what the launch points at. */
@@ -15,9 +16,10 @@ export const GITHUB_URL = "https://github.com/AprovanLabs/registry";
  */
 export const DISCUSSIONS_URL = "https://github.com/AprovanLabs/aprovan/discussions";
 
-function nav(current: string): AppNavLink[] {
+function nav(current: string, personal: AppNavLink[]): AppNavLink[] {
   return [
     { label: "Home", href: "/", current: current === "home" },
+    ...personal,
     { label: "Chat", href: "/chat/" },
     { label: "Registry", href: "/registry/" },
     { label: "Work", href: "/work/", current: current === "work" },
@@ -31,11 +33,13 @@ export function SiteLayout({
   current: "home" | "work";
   children: React.ReactNode;
 }) {
+  const personal = useCoordinatorLinks();
+
   return (
     <div className="flex min-h-dvh flex-col">
       <AppHeader
         homeHref="/"
-        links={nav(current)}
+        links={nav(current, personal)}
         logo={<img alt="" className="size-7" src="/logo-bw.png" />}
       >
         <HeaderSession />
