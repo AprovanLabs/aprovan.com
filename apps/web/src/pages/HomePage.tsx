@@ -2,7 +2,7 @@
  * aprovan.com home — the Aprovan Registry launch page.
  *
  * Positioned as a developer tool, not an agency: the hero states what the
- * product does, three code lines prove it, and the Live panel below runs it.
+ * product does, two code lines prove it, and the Live panel below runs it.
  * Client work lives at /work.
  */
 import { ArrowRight, Boxes, Github, KeyRound, Linkedin, Repeat } from "lucide-react";
@@ -13,22 +13,17 @@ import { DISCUSSIONS_URL, GITHUB_URL, SiteLayout } from "../components/SiteLayou
 import Folderol from "../components/Folderol";
 import logoText from "../resources/logo/logo-text.svg";
 
-const INSTALL = "npx @aprovan/workspace start";
+const INSTALL = "npm i @utdk/clients";
 
 // ---------------------------------------------------------------------------
-// The three layers.
+// The two layers.
 //
-// `tools.*` is one namespace tree with three quite different things behind it,
-// and the hero used to flatten all three into a single sentence about "56
-// providers". They are shown rather than described, because every prose
-// attempt at this has been cut:
+// `tools.*` is one namespace tree with two kinds of thing behind it:
 //
 //   1. a **provider** — someone else's API, generated; you add a credential
-//      once and the gateway injects it server-side at dispatch;
+//      once and the registry server injects it server-side at dispatch;
 //   2. an **interface** — one contract, several possible implementations, with
-//      a binding deciding which vendor executes the call;
-//   3. a **native service** — ours, one implementation, no credential, which is
-//      why the panel below this can run for a visitor who has not signed in.
+//      a binding deciding which vendor executes the call.
 //
 // Every count here was verified against the registry checkout, not copied
 // forward. Do not edit one without re-deriving it:
@@ -38,7 +33,6 @@ const INSTALL = "npx @aprovan/workspace start";
 //                   runtime helper rather than a provider.
 //    9 interfaces — `getContracts()`, and nine `@utdk/*` contract packages
 //                   under `packages/contracts/` published to npm.
-//   14 services   — `CORE_SERVICE_NAMES` in the gateway's service kernel.
 //
 // The subhead's old "10,329 operations" was stale by ~360 and is gone rather
 // than guessed at; the catalog figure on the "How it works" card (2,566 specs)
@@ -63,11 +57,6 @@ const LAYERS: Layer[] = [
     label: "one contract, your vendor",
     count: "9 interfaces",
   },
-  {
-    code: "tools.vfs.write({ path, content })",
-    label: "ours, nothing to connect",
-    count: "14 services",
-  },
 ];
 
 // ---------------------------------------------------------------------------
@@ -89,14 +78,14 @@ const MECHANICS: Mechanic[] = [
   },
   {
     title: "Credentials stay server-side",
-    body: "The sandbox never holds a token. The model emits the call; the gateway resolves your workspace credential and injects it at dispatch. That's structural, not a policy.",
+    body: "Your code never holds a token. The model emits the call; the registry server resolves the credential and injects it at dispatch. That's structural, not a policy.",
     footnote:
       "And you choose where they rest: AWS KMS envelope encryption, a local AES-256-GCM key, or plaintext for dev.",
     icon: <KeyRound className="size-5" />,
   },
   {
     title: "Runs anywhere, same contract",
-    body: "Browser sandbox, gateway isolate, or a conventional MCP server if that's what fits your setup. One command to self-host the lot.",
+    body: "Call a provider straight from TypeScript, through your own registry server over HTTP, or from a conventional MCP client. The same operations sit behind each.",
     icon: <Repeat className="size-5" />,
   },
 ];
@@ -116,28 +105,16 @@ interface Channel {
 
 const CHANNELS: Channel[] = [
   {
-    label: "Local CLI",
-    body: "The whole platform in one process — chat, apps, workflows, MCP, and the credential gateway. Persists to ~/.aprovan.",
-    command: INSTALL,
-    note: "Node 20+",
-  },
-  {
-    label: "Docker",
-    body: "The same image we run in production, on your machine. Nothing to build.",
-    command: "docker run -p 4000:4000 ghcr.io/aprovanlabs/workspace",
-    note: "Public on GHCR — no login",
-  },
-  {
-    label: "Hosted",
-    body: "Our instance, nothing to install. Sign in and connect a provider.",
-    cta: { label: "Open the app", href: "/chat/" },
-    note: "Free while in preview",
-  },
-  {
     label: "Just the SDKs",
     body: "The generated provider clients on their own, for an agent you have already built.",
-    command: "npm i @utdk/clients",
+    command: INSTALL,
     cta: { label: "Browse all 56 providers", href: "/registry/" },
+  },
+  {
+    label: "Self-hosted server",
+    body: "One server that holds your credentials, runs calls over HTTP or MCP, and stores its data in SQLite.",
+    cta: { label: "Read the self-hosting guide", href: "/registry/docs/self-hosting/" },
+    note: "Docker or Node 22",
   },
 ];
 
@@ -168,10 +145,10 @@ export default function HomePage() {
           </h1>
           <p className="mt-6 max-w-xl text-lg text-muted-foreground">
             Your agent writes code, not tool calls. Credentials never leave your
-            gateway.
+            server.
           </p>
 
-          {/* The three layers.
+          {/* The two layers.
               ---------------------------------------------------------------
               Layout, and why it is not `justify-between` any more.
 
@@ -228,20 +205,15 @@ export default function HomePage() {
             ))}
           </ul>
 
-          {/* No "Try the playground" button: the Live panel below *is* the
-              playground, it needs no sign-in, and the link pointed at
-              /registry/ — a first-time visitor sent to @utdk package docs comes
-              away thinking this is a package registry. /registry/ stays in the
-              nav and the footer, where someone looking for it will look. */}
           <div className="mt-8 flex flex-wrap items-center gap-3">
             <a
               className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
-              href="/chat/"
+              href="/registry/"
             >
-              Open the app
+              Browse the registry
               <ArrowRight className="size-4" />
             </a>
-            <CopyCommand className="w-auto" command={INSTALL} />
+            <CopyCommand className="w-auto!" command={INSTALL} />
           </div>
           <a
             className="mt-4 inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
@@ -301,8 +273,8 @@ export default function HomePage() {
             Run it your way
           </h2>
           <p className="mt-2 max-w-xl text-muted-foreground">
-            Same code on all four. Self-hosting is free and MIT — nothing is
-            held back for the hosted version.
+            Use the clients directly or run the server yourself. Both are free
+            and MIT licensed.
           </p>
           <div className="mt-10 grid gap-6 sm:grid-cols-2">
             {CHANNELS.map((channel) => (

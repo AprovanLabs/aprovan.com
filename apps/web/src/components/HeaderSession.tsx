@@ -22,10 +22,7 @@ export function HeaderSession() {
       user={auth.user ? { email: auth.user.email } : null}
       onSignIn={() => auth.signIn()}
       onSignOut={() => auth.signOut()}
-      links={[
-        { label: "Chat", href: "/chat/" },
-        { label: "Registry", href: "/registry/" },
-      ]}
+      links={[{ label: "Registry", href: "/registry/" }]}
     />
   );
 }

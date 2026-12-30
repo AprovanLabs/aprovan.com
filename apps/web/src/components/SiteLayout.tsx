@@ -20,7 +20,6 @@ function nav(current: string, personal: AppNavLink[]): AppNavLink[] {
   return [
     { label: "Home", href: "/", current: current === "home" },
     ...personal,
-    { label: "Chat", href: "/chat/" },
     { label: "Registry", href: "/registry/" },
     { label: "Work", href: "/work/", current: current === "work" },
   ];
@@ -55,9 +54,6 @@ export function SiteLayout({
           </span>
           <a className="hover:text-foreground" href="/registry/">
             Registry
-          </a>
-          <a className="hover:text-foreground" href="/chat/">
-            Chat
           </a>
           <a className="hover:text-foreground" href="/work/">
             Work
