@@ -4,7 +4,7 @@
  * drift apart.
  */
 import { AppHeader, type AppNavLink } from "@aprovan/ui/shell";
-import { useCoordinatorLinks } from "@/lib/coordinator";
+import { usePersonalLinks } from "@/lib/personal-links";
 import { HeaderSession } from "./HeaderSession";
 
 /** Source for the registry/UTDK packages — what the launch points at. */
@@ -33,7 +33,7 @@ export function SiteLayout({
   current: "home" | "work";
   children: React.ReactNode;
 }) {
-  const personal = useCoordinatorLinks();
+  const personal = usePersonalLinks();
 
   return (
     <div className="flex min-h-dvh flex-col">
