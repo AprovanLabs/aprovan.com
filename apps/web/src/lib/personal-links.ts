@@ -7,10 +7,7 @@ import { useAuth } from "@aprovan/ui/auth";
 
 const PERSONAL_LINKS = [
   { label: "Workspace", href: "https://workspace.aprovan.com/" },
-  {
-    label: "Laurelin",
-    href: "https://aprovan.com/lab/experiments/laurelin/#/console",
-  },
+  { label: "Laurelin", href: "https://laurelin.aprovan.com/" },
 ];
 
 /** Cognito user ids, kept in step with Workspace's allowlist. */
