@@ -30,3 +30,7 @@ npm ci
 python3 -m venv .venv
 source .venv/bin/activate
 ```
+
+## Aprovan Workspace landing page
+
+See [workspace/README.md](workspace/README.md).

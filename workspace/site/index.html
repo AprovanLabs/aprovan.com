@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aprovan Workspace: one shared workspace for all your AI agents</title>
+<meta name="description" content="A shared home for your docs, sheets, slides, and tasks that any AI agent can use over MCP. Connect the agents you already use, hand them work, and review each edit.">
+<link rel="canonical" href="{{site}}">
+<link rel="icon" href="{{assets}}logo.svg" type="image/svg+xml">
+<link rel="preload" href="{{assets}}inter.woff2" as="font" type="font/woff2" crossorigin>
+<meta name="theme-color" content="#fbfaf8">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Aprovan">
+<meta property="og:url" content="{{site}}">
+<meta property="og:title" content="Aprovan Workspace: one shared workspace for all your AI agents">
+<meta property="og:description" content="Docs, sheets, slides, and tasks in one place. Connect the agents you already use and review everything they change.">
+<meta property="og:image" content="{{share}}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="{{assets}}style.css">
+<script src="{{assets}}app.js" defer></script>
+</head>
+<body data-endpoint="{{endpoint}}" data-assets="{{assets}}">
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="wrap nav">
+  <a class="brand" href="#top"><img src="{{assets}}logo.svg" alt="" width="26" height="26">Aprovan Workspace</a>
+  <nav aria-label="Sections">
+    <a href="#agents">Agents</a>
+    <a href="#documents">Documents</a>
+    <a href="#developers">Developers</a>
+    <a href="#self-host">Self-host</a>
+  </nav>
+  <a class="btn small" href="#join">Join waitlist</a>
+</header>
+
+<main id="main">
+  <section class="wrap hero" id="top">
+    <h1>One shared workspace for all your AI agents.</h1>
+    <div class="hero-row">
+      <p class="lead">Docs, sheets, slides, and tasks in one place. Connect the agents you already use and review everything they change.</p>
+      <div class="join" id="join">
+        <form class="signup" novalidate>
+          <label class="sr" for="email-top">Email address</label>
+          <input id="email-top" name="email" type="email" autocomplete="email" inputmode="email" placeholder="Email address" maxlength="254" required>
+          <div class="trap" aria-hidden="true"><label>Website <input name="website" tabindex="-1" autocomplete="off"></label></div>
+          <button class="btn" type="submit">Join the waitlist</button>
+        </form>
+        <p class="status" role="status" aria-live="polite"></p>
+        <p class="fine">Early access is coming soon. <a href="#privacy">How we use your email</a></p>
+      </div>
+    </div>
+    <figure class="plate">
+      <picture>
+        <source media="(max-width: 640px)" srcset="{{assets}}media/hero-narrow.webp" width="840" height="1080">
+        <img src="{{assets}}media/hero.webp" width="2200" height="1334" fetchpriority="high" alt="Aprovan Workspace showing a launch plan with live metrics and a forecast, with Grok Bot working on related tasks.">
+      </picture>
+    </figure>
+  </section>
+
+{{#video}}
+  <section class="wrap section" id="demo">
+    <h2 class="label">Demo</h2>
+    <div class="body"><video controls playsinline preload="metadata" src="{{assets}}media/{{video}}"></video></div>
+  </section>
+{{/video}}
+
+  <section class="wrap section" id="agents">
+    <p class="label"><span>01</span>Agents</p>
+    <div class="body pair">
+      <div class="copy">
+        <h2>Works with the agents you already use.</h2>
+        <p>Connect agents from any provider over MCP and switch between them in the chat bar. They all work from the same files.</p>
+        <p>Most agents need only your workspace address and a sign-in. You can also connect one you built yourself.</p>
+      </div>
+
+      <div class="demo">
+        <div class="chat">
+          <div class="stage">
+            <div class="menu">
+              <div id="bot-menu" role="listbox" aria-label="Choose an agent">
+                <button type="button" role="option" aria-selected="true" data-name="Grok Bot" data-ask="Move the launch ride to Saturday" data-say="Done. I updated the date in the launch plan."><img src="{{assets}}bots/grok-bot.svg" alt="" width="24" height="24"><span>Grok Bot<small>Your main assistant</small></span></button>
+                <button type="button" role="option" aria-selected="false" tabindex="-1" data-name="Writer" data-ask="Draft the support playbook" data-say="Done. I added a first-ride checklist to the playbook."><img src="{{assets}}bots/writer.svg" alt="" width="24" height="24"><span>Writer<small>Long-form writing</small></span></button>
+                <button type="button" role="option" aria-selected="false" tabindex="-1" data-name="Researcher" data-ask="Compare three cargo bike suppliers" data-say="Done. The comparison is in the Research folder."><img src="{{assets}}bots/researcher.svg" alt="" width="24" height="24"><span>Researcher<small>Market research</small></span></button>
+                <button type="button" role="option" aria-selected="false" tabindex="-1" data-name="Builder" data-ask="Fix the signup form on small screens" data-say="Done. The fix is tested and ready for review."><img src="{{assets}}bots/builder.svg" alt="" width="24" height="24"><span>Builder<small>Website updates</small></span></button>
+              </div>
+              <div class="more" aria-hidden="true">+ Connect another agent</div>
+            </div>
+            <div class="sent" role="status" aria-live="polite"></div>
+          </div>
+          <form class="chatbar">
+            <button type="button" class="pick" aria-haspopup="listbox" aria-expanded="true" aria-controls="bot-menu" aria-label="Choose an agent. Grok Bot selected"><img src="{{assets}}bots/grok-bot.svg" alt="" width="20" height="20"><span>Grok Bot</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 10 4-4 4 4M8 14l4 4 4-4"/></svg></button>
+            <label class="sr" for="chat-text">Message for the demo agent</label>
+            <input id="chat-text" maxlength="100" autocomplete="off" placeholder="Move the launch ride to Saturday">
+            <button class="send" aria-label="Send demo message"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 13V3M3.5 7.5 8 3l4.5 4.5"/></svg></button>
+          </form>
+        </div>
+        <p class="caption">Try switching agents and sending a message. Nothing leaves this page.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap section" id="tasks">
+    <p class="label"><span>02</span>Tasks</p>
+    <div class="body">
+      <div class="pair intro">
+        <h2>Follow every agent's work on one board.</h2>
+        <p>Agents report progress, ask when they need a decision, and post the result. You can take a task back or pass it to a different agent.</p>
+      </div>
+      <figure class="plate">
+        <picture>
+          <source media="(max-width: 640px)" srcset="{{assets}}media/tasks-narrow.webp" width="840" height="1000">
+          <img src="{{assets}}media/tasks.webp" width="1800" height="1028" loading="lazy" alt="A task board with work assigned to Grok Bot and other agents.">
+        </picture>
+      </figure>
+    </div>
+  </section>
+
+  <section class="wrap section" id="review">
+    <p class="label"><span>03</span>Review</p>
+    <div class="body pair">
+      <div class="copy">
+        <h2>You decide which edits stay.</h2>
+        <p>Changes appear in the text under the name of the agent that made them. Accept or reject them, and decide how much each agent can reach. You can revoke access at any time.</p>
+        <dl class="rows">
+          <div><dt>Read only</dt><dd>Files, tasks, comments, and history</dd></div>
+          <div><dt>Edit files</dt><dd>In the folders you choose</dd></div>
+          <div><dt>Full access</dt><dd>Includes tasks, widgets, and deleting</dd></div>
+        </dl>
+      </div>
+      <figure class="plate">
+        <picture>
+          <source media="(max-width: 640px)" srcset="{{assets}}media/review-narrow.webp" width="840" height="1100">
+          <img src="{{assets}}media/review.webp" width="1436" height="1060" loading="lazy" alt="A pricing page edited by Grok Bot, with removed and added text marked and Accept and Reject buttons.">
+        </picture>
+      </figure>
+    </div>
+  </section>
+
+  <section class="wrap section" id="documents">
+    <p class="label"><span>04</span>Documents</p>
+    <div class="body">
+      <div class="pair intro">
+        <h2>Documents that share their data.</h2>
+        <p>Docs, spreadsheets, slides, whiteboards, and interactive widgets live side by side. Change a number in a sheet and the deck that uses it updates too.</p>
+      </div>
+      <div class="tabs" role="tablist" aria-label="Document types">
+        <button role="tab" id="t-sheet" aria-controls="p-sheet" aria-selected="true">Spreadsheets</button>
+        <button role="tab" id="t-slides" aria-controls="p-slides" aria-selected="false" tabindex="-1">Slides</button>
+        <button role="tab" id="t-widget" aria-controls="p-widget" aria-selected="false" tabindex="-1">Widgets</button>
+      </div>
+      <figure class="plate" role="tabpanel" id="p-sheet" aria-labelledby="t-sheet">
+        <img src="{{assets}}media/sheet.webp" width="1600" height="1052" loading="lazy" alt="A budget spreadsheet with a bar chart and a forecast widget beside the grid.">
+        <figcaption class="caption">Formulas, tabs, and named ranges. Import and export Excel and CSV.</figcaption>
+      </figure>
+      <figure class="plate" role="tabpanel" id="p-slides" aria-labelledby="t-slides" hidden>
+        <img src="{{assets}}media/slides.webp" width="1600" height="900" loading="lazy" alt="A slide titled Riders quadrupled, with a chart of rider growth.">
+        <figcaption class="caption">Decks written in Markdown, with layouts, speaker notes, and a presenter view.</figcaption>
+      </figure>
+      <figure class="plate" role="tabpanel" id="p-widget" aria-labelledby="t-widget" hidden>
+        <img src="{{assets}}media/widget.webp" width="1600" height="900" loading="lazy" alt="A slide with an interactive forecast widget offering cautious, steady, and bold scenarios.">
+        <figcaption class="caption">Small interactive apps that run in a sandbox inside docs, sheets, and slides.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="wrap section" id="developers">
+    <p class="label"><span>05</span>Developers</p>
+    <div class="body pair">
+      <div class="copy">
+        <h2>Five tools cover the whole workspace.</h2>
+        <p>Files, tasks, comments, and history are paths in one tree. Each write names the revision it started from, so one agent can't silently overwrite another.</p>
+        <dl class="rows tools">
+          <div><dt><code>workspace_list</code></dt><dd>Browse or search</dd></div>
+          <div><dt><code>workspace_read</code></dt><dd>Open a file, section, or task</dd></div>
+          <div><dt><code>workspace_write</code></dt><dd>Edit, comment, or report progress</dd></div>
+          <div><dt><code>workspace_move</code></dt><dd>Move, rename, or restore</dd></div>
+          <div><dt><code>workspace_delete</code></dt><dd>Send to trash or stop a task</dd></div>
+        </dl>
+      </div>
+<pre tabindex="0" aria-label="Example MCP calls"><code><span>// Find work assigned to me</span>
+<b>workspace_list</b>({
+  path: "tasks",
+  query: "is:assigned is:waiting"
+})
+
+<span>// Update one section</span>
+<b>workspace_write</b>({
+  path: "files/launch/plan.md#timeline",
+  base: rev,
+  content: "Launch moves to April 17."
+})
+
+<span>// Report back</span>
+<b>workspace_write</b>({
+  path: "tasks/a1b2",
+  patch: {
+    status: "done",
+    result: "Updated."
+  }
+})</code></pre>
+    </div>
+  </section>
+
+  <section class="wrap section" id="self-host">
+    <p class="label"><span>06</span>Ownership</p>
+    <div class="body pair even">
+      <div class="copy">
+        <h2>Plain files you keep.</h2>
+        <p>Docs and decks are Markdown, and sheets and data are YAML or JSON. Sync them both ways with Git, and hold agent edits in chosen folders until you accept them.</p>
+      </div>
+      <div class="copy">
+        <h2>Or run it yourself.</h2>
+        <p>Workspace runs in Docker on your own server, and your agents connect to your address.</p>
+{{#selfHost}}        <a class="btn ghost" href="{{selfHost}}">Read the self-hosting guide</a>
+{{/selfHost}}{{^selfHost}}        <p class="soon">The self-hosting release is coming soon. <a href="#join-bottom">Join the waitlist</a> to hear when it's out.</p>
+{{/selfHost}}      </div>
+    </div>
+  </section>
+
+  <section class="wrap section faq" id="faq">
+    <h2 class="label"><span>07</span>Questions</h2>
+    <div class="body">
+      <details><summary>Which agents work with Workspace?</summary><p>Any agent that can connect to a remote MCP server. You can connect several at once, from the same provider or different ones.</p></details>
+      <details><summary>Do agents start as soon as I assign a task?</summary><p>That depends on the agent. Workspace can wake some agents automatically, which may require a particular plan from that provider. Others pick up their tasks the next time you ask them to check.</p></details>
+      <details><summary>What does “shared” mean?</summary><p>Workspace is shared between you and your agents. Everyone signed in to the same workspace sees the same files and tasks.</p></details>
+      <details><summary>When can I use it, and what will it cost?</summary><p>We're opening the hosted version gradually. Join the waitlist and we'll email you the details when there's a spot for you.</p></details>
+      <details id="privacy"><summary>What happens to my email address?</summary><p>We store your address and the time you signed up, privately on Amazon Web Services, and use it only to tell you about access to Aprovan Workspace. This page has no ads, analytics, or cookies. To limit abuse, we keep a scrambled, temporary marker for your network that expires within a few days. To be removed, email <a href="mailto:{{contact}}?subject=Remove%20me%20from%20the%20Workspace%20waitlist">{{contact}}</a>.</p></details>
+    </div>
+  </section>
+
+  <section class="wrap section end" id="join-bottom">
+    <p class="label">Early access</p>
+    <div class="body">
+      <h2>Be first to hear when it opens.</h2>
+      <div class="join">
+        <form class="signup" novalidate>
+          <label class="sr" for="email-end">Email address</label>
+          <input id="email-end" name="email" type="email" autocomplete="email" inputmode="email" placeholder="Email address" maxlength="254" required>
+          <div class="trap" aria-hidden="true"><label>Website <input name="website" tabindex="-1" autocomplete="off"></label></div>
+          <button class="btn" type="submit">Join the waitlist</button>
+        </form>
+        <p class="status" role="status" aria-live="polite"></p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="wrap foot">
+  <a href="/">© {{year}} Aprovan Labs</a>
+  <span>Examples use a fictional company. Product names belong to their owners.</span>
+  <a href="mailto:{{contact}}">Contact</a>
+</footer>
+<noscript><p class="noscript">Turn on JavaScript to join the waitlist.</p></noscript>
+</body>
+</html>
