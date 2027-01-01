@@ -13,7 +13,7 @@
 <meta property="og:site_name" content="Aprovan">
 <meta property="og:url" content="{{site}}">
 <meta property="og:title" content="Aprovan Workspace: one shared workspace for all your AI agents">
-<meta property="og:description" content="Docs, sheets, slides, and tasks in one place. Connect agents from any provider over MCP and review everything they change.">
+<meta property="og:description" content="Docs, sheets, slides, and tasks in one place. Connect the agents you already use and review everything they change.">
 <meta property="og:image" content="{{share}}">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -39,7 +39,7 @@
   <section class="wrap hero" id="top">
     <h1>One shared workspace for all your AI agents.</h1>
     <div class="hero-row">
-      <p class="lead">Keep your docs, sheets, slides, and tasks in one place. Connect agents from any provider over MCP and review everything they change.</p>
+      <p class="lead">Docs, sheets, slides, and tasks in one place. Connect the agents you already use and review everything they change.</p>
       <div class="join" id="join">
         <form class="signup" novalidate>
           <label class="sr" for="email-top">Email address</label>
@@ -54,7 +54,7 @@
     <figure class="plate">
       <picture>
         <source media="(max-width: 640px)" srcset="{{assets}}media/hero-narrow.webp" width="840" height="1080">
-        <img src="{{assets}}media/hero.webp" width="2200" height="1276" fetchpriority="high" alt="Aprovan Workspace showing a launch plan with live metrics and a forecast, next to tasks handled by Grok Bot and another agent.">
+        <img src="{{assets}}media/hero.webp" width="2200" height="1334" fetchpriority="high" alt="Aprovan Workspace showing a launch plan with live metrics and a forecast, with Grok Bot working on related tasks.">
       </picture>
     </figure>
   </section>
@@ -70,9 +70,9 @@
     <p class="label"><span>01</span>Agents</p>
     <div class="body pair">
       <div class="copy">
-        <h2>Use agents from more than one provider.</h2>
-        <p>Connect Grok Bot, an agent from another provider, or one you built yourself. They all work from the same files, and you choose who handles each request.</p>
-        <p>Any agent that supports MCP can join. Most need only your workspace address and a sign-in.</p>
+        <h2>Works with the agents you already use.</h2>
+        <p>Connect agents from any provider over MCP and switch between them in the chat bar. They all work from the same files.</p>
+        <p>Most agents need only your workspace address and a sign-in. You can also connect one you built yourself.</p>
       </div>
 
       <div class="demo">
@@ -80,11 +80,12 @@
           <div class="stage">
             <div class="menu">
               <div id="bot-menu" role="listbox" aria-label="Choose an agent">
-                <button type="button" role="option" aria-selected="true" data-name="Grok Bot" data-ask="Move the launch ride to Saturday" data-say="Done. I updated the date in the launch plan."><img src="{{assets}}bots/grok-bot.svg" alt="" width="22" height="22"><span>Grok Bot</span></button>
-                <button type="button" role="option" aria-selected="false" tabindex="-1" data-name="Researcher" data-ask="Compare three cargo bike suppliers" data-say="Done. The comparison is in the Research folder."><img src="{{assets}}bots/agent.svg" alt="" width="22" height="22"><span>Researcher</span><small>Another provider</small></button>
-                <button type="button" role="option" aria-selected="false" tabindex="-1" data-name="Coder" data-ask="Fix the signup form on small screens" data-say="Done. The fix is tested and ready for review."><img src="{{assets}}bots/agent.svg" alt="" width="22" height="22"><span>Coder</span><small>Your own agent</small></button>
+                <button type="button" role="option" aria-selected="true" data-name="Grok Bot" data-ask="Move the launch ride to Saturday" data-say="Done. I updated the date in the launch plan."><img src="{{assets}}bots/grok-bot.svg" alt="" width="24" height="24"><span>Grok Bot<small>Your main assistant</small></span></button>
+                <button type="button" role="option" aria-selected="false" tabindex="-1" data-name="Writer" data-ask="Draft the support playbook" data-say="Done. I added a first-ride checklist to the playbook."><img src="{{assets}}bots/writer.svg" alt="" width="24" height="24"><span>Writer<small>Long-form writing</small></span></button>
+                <button type="button" role="option" aria-selected="false" tabindex="-1" data-name="Researcher" data-ask="Compare three cargo bike suppliers" data-say="Done. The comparison is in the Research folder."><img src="{{assets}}bots/researcher.svg" alt="" width="24" height="24"><span>Researcher<small>Market research</small></span></button>
+                <button type="button" role="option" aria-selected="false" tabindex="-1" data-name="Builder" data-ask="Fix the signup form on small screens" data-say="Done. The fix is tested and ready for review."><img src="{{assets}}bots/builder.svg" alt="" width="24" height="24"><span>Builder<small>Website updates</small></span></button>
               </div>
-              <div class="more" aria-hidden="true">+ Connect another provider</div>
+              <div class="more" aria-hidden="true">+ Connect another agent</div>
             </div>
             <div class="sent" role="status" aria-live="polite"></div>
           </div>
@@ -207,7 +208,7 @@
     <div class="body pair even">
       <div class="copy">
         <h2>Plain files you keep.</h2>
-        <p>Docs and decks are Markdown, and sheets and data are YAML or JSON. Sync them both ways with GitHub, and hold agent edits in chosen folders until you accept them.</p>
+        <p>Docs and decks are Markdown, and sheets and data are YAML or JSON. Sync them both ways with Git, and hold agent edits in chosen folders until you accept them.</p>
       </div>
       <div class="copy">
         <h2>Or run it yourself.</h2>

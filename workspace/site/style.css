@@ -82,18 +82,18 @@ code { font-family: var(--mono); font-size: 13.5px; }
 
 /* Switcher demo */
 .chat { padding: 28px; border-radius: 10px; background: var(--wash); font-size: 15px; line-height: 1.45; }
-.stage { display: flex; flex-direction: column; justify-content: flex-end; min-height: 206px; margin-bottom: 10px; }
+.stage { display: flex; flex-direction: column; justify-content: flex-end; min-height: 262px; margin-bottom: 10px; }
 .menu, .chatbar, .sent:not(:empty) { border: 1px solid #dcd9d3; border-radius: 12px; background: #fff; box-shadow: 0 1px 2px rgba(27, 26, 24, .05), 0 8px 24px -12px rgba(27, 26, 24, .16); }
 .chat button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
 .chat img { flex: none; }
 .chat svg { flex: none; width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .menu { width: min(320px, 100%); padding: 6px; }
-.chat .menu button { display: flex; align-items: center; gap: 11px; width: 100%; height: 44px; padding: 0 10px; border-radius: 8px; text-align: left; font-weight: 500; }
+.chat .menu button { display: flex; align-items: center; gap: 11px; width: 100%; height: 50px; padding: 0 10px; border-radius: 8px; text-align: left; font-weight: 500; }
 .chat .menu button:hover, .chat .menu button[aria-selected=true] { background: #f3f2ef; }
 .menu button:focus-visible { outline-offset: -2px; }
-.menu small { margin-left: auto; color: var(--muted); font-size: 13px; font-weight: 400; white-space: nowrap; }
+.menu button span { line-height: 1.3; }
+.menu small { display: block; color: var(--muted); font-size: 13px; font-weight: 400; }
 .menu button[aria-selected=true]::after { content: "✓"; margin-left: auto; }
-.menu button:has(small)::after { margin-left: 0; }
 .more { margin-top: 6px; padding: 10px 10px 6px; border-top: 1px solid #ecebe7; color: var(--muted); font-size: 14px; }
 .chatbar { display: flex; align-items: center; gap: 6px; padding: 7px; }
 .chatbar:has(input:focus) { border-color: var(--ink); }
