@@ -1,0 +1,17 @@
+name: Workspace landing page
+on:
+  pull_request:
+    paths: [workspace/**, scripts/deploy-workspace.sh, .github/workflows/workspace.yml]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test
+        working-directory: workspace
+      - run: bash -n scripts/deploy-workspace.sh && bash -n workspace/waitlist/waitlist.sh

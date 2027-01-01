@@ -1,0 +1,108 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Waitlist for Aprovan Workspace. See workspace/README.md.
+
+Parameters:
+  Origin:
+    Type: String
+    AllowedPattern: 'https://[a-z0-9.-]+'
+    Description: The only site whose pages may call the waitlist.
+  Key:
+    Type: String
+    NoEcho: true
+    MinLength: 32
+    Description: Signs challenges and hides visitor addresses in rate limits.
+  TableName:
+    Type: String
+    Default: aprovan-prd-use2-waitlist
+
+Resources:
+  Table:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      TableName: !Ref TableName
+      BillingMode: PAY_PER_REQUEST
+      # A ceiling on throughput, and so on cost.
+      OnDemandThroughput: { MaxReadRequestUnits: 50, MaxWriteRequestUnits: 50 }
+      DeletionProtectionEnabled: true
+      AttributeDefinitions: [{ AttributeName: id, AttributeType: S }]
+      KeySchema: [{ AttributeName: id, KeyType: HASH }]
+      TimeToLiveSpecification: { AttributeName: expires, Enabled: true }
+
+  Logs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aprovan/prd/waitlist
+      RetentionInDays: 14
+
+  Role:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: { Service: lambda.amazonaws.com }
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: add-signups
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [dynamodb:PutItem, dynamodb:UpdateItem]
+                Resource: !GetAtt Table.Arn
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt Logs.Arn
+
+  Function:
+    Type: AWS::Lambda::Function
+    Properties:
+      Runtime: nodejs22.x
+      Architectures: [arm64]
+      Handler: index.handler
+      Role: !GetAtt Role.Arn
+      Timeout: 10
+      MemorySize: 256
+      ReservedConcurrentExecutions: 5
+      LoggingConfig: { LogGroup: !Ref Logs }
+      Environment:
+        Variables: { TABLE: !Ref Table, ORIGIN: !Ref Origin, KEY: !Ref Key }
+      # waitlist.sh uploads handler.cjs after every deploy. Leave this
+      # placeholder unchanged so stack updates keep the uploaded code.
+      Code:
+        ZipFile: 'exports.handler = async () => ({ statusCode: 503, body: "{}" });'
+
+  Url:
+    Type: AWS::Lambda::Url
+    Properties:
+      TargetFunctionArn: !GetAtt Function.Arn
+      AuthType: NONE
+      Cors:
+        AllowOrigins: [!Ref Origin]
+        AllowMethods: [GET, POST]
+        AllowHeaders: [content-type]
+        MaxAge: 86400
+
+  UrlAccess:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref Function
+      Action: lambda:InvokeFunctionUrl
+      Principal: '*'
+      FunctionUrlAuthType: NONE
+
+  InvokeAccess:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref Function
+      Action: lambda:InvokeFunction
+      Principal: '*'
+      InvokedViaFunctionUrl: true
+
+Outputs:
+  Url: { Value: !GetAtt Url.FunctionUrl }
+  Function: { Value: !Ref Function }
+  Table: { Value: !Ref Table }

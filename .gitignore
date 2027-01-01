@@ -6,3 +6,6 @@ apps/web/dist
 node_modules/
 
 .DS_Store
+
+# Workspace landing page build
+workspace/dist

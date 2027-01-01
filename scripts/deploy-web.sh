@@ -35,7 +35,8 @@ fi
 [[ -f "$DIST_DIR/index.html" ]] ||
   die "$DIST_DIR/index.html missing — build did not produce output."
 
-# Sibling apps live under these bucket prefixes; never let the root sync's
+# Sibling apps live under these bucket prefixes (workspace/ is published by
+# deploy-workspace.sh); never let the root sync's
 # --delete touch them. AWS filter semantics: the LAST matching filter wins,
 # so these excludes must come AFTER any --include to actually protect the
 # prefixes (a trailing --include "*.html" would otherwise re-include them
