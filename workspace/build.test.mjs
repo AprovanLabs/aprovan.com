@@ -25,10 +25,10 @@ test("every file the page uses is built", () => {
 });
 
 test("the self-hosting link appears once it is set", () => {
-  assert.match(page({ selfHostUrl: "" }).html, /Coming soon/);
+  assert.match(page({ selfHostUrl: "" }).html, /class="soon"/);
   const { html } = page({ selfHostUrl: "https://github.com/example/workspace" });
   assert.match(html, /href="https:\/\/github\.com\/example\/workspace"/);
-  assert.doesNotMatch(html, /Coming soon/);
+  assert.doesNotMatch(html, /class="soon"/);
   assert.throws(() => page({ selfHostUrl: "javascript:alert(1)" }), /https/);
 });
 
@@ -46,4 +46,8 @@ test("values are escaped", () => {
 test("the page scripts parse", async () => {
   const { Script } = await import("node:vm");
   for (const f of ["app.js", "proof.js"]) new Script(readFileSync(new URL(`site/${f}`, import.meta.url), "utf8"));
+});
+
+test("Grok Bot is the only provider named", () => {
+  assert.doesNotMatch(page().html, /claude|chatgpt|gemini|antigravity|avian|grok build/i);
 });

@@ -6,7 +6,7 @@ set -euo pipefail
 cd "$(dirname "$0")/site"
 name="${1:?name, such as task}" image="${2:?image file}"
 grep -qE "/$name.webp\" width=" index.html || { echo "index.html has no media/$name.webp" >&2; exit 1; }
-ffmpeg -loglevel error -y -i "$image" -vf "scale='min(1400,iw)':-2" -c:v libwebp -quality 86 "media/$name.webp"
+ffmpeg -loglevel error -y -i "$image" -vf "scale='min(1800,iw)':-2" -c:v libwebp -quality 86 "media/$name.webp"
 IFS=, read -r w h < <(ffprobe -v error -show_entries stream=width,height -of csv=p=0 "media/$name.webp")
 sed -E "s#(media/$name.webp\" width=\")[0-9]+(\" height=\")[0-9]+#\1$w\2$h#" index.html >index.tmp
 mv index.tmp index.html

@@ -135,7 +135,6 @@ const menu = chat.querySelector(".menu");
 const options = [...menu.querySelectorAll('[role="option"]')];
 const text = chat.querySelector("input");
 const sent = chat.querySelector(".sent");
-const feed = document.querySelector(".feed");
 let bot = options[0];
 
 const el = (tag, cls, ...kids) => {
@@ -144,64 +143,49 @@ const el = (tag, cls, ...kids) => {
   e.append(...kids);
   return e;
 };
-const icon = (size) => {
-  const i = bot.querySelector("img").cloneNode();
-  i.width = i.height = size;
-  return i;
-};
-
 function toggle(open) {
   menu.hidden = !open;
   pick.setAttribute("aria-expanded", open);
-  if (open) bot.focus({ preventScroll: true });
+  if (open) sent.replaceChildren();
 }
 function choose(option) {
   bot = option;
-  const { name, ask } = option.dataset;
-  for (const o of options) o.setAttribute("aria-selected", o === option);
+  for (const o of options) {
+    o.setAttribute("aria-selected", o === option);
+    o.tabIndex = o === option ? 0 : -1;
+  }
   pick.querySelector("img").src = option.querySelector("img").src;
-  pick.querySelector("span").textContent = name;
-  pick.setAttribute("aria-label", `Switch bot or provider. ${name} selected`);
-  text.placeholder = ask;
-  sent.replaceChildren();
-  toggle(false);
-  pick.focus({ preventScroll: true });
+  pick.querySelector("span").textContent = option.dataset.name;
+  pick.setAttribute("aria-label", `Choose an agent. ${option.dataset.name} selected`);
+  text.placeholder = option.dataset.ask;
 }
-pick.addEventListener("click", () => toggle(menu.hidden));
+pick.addEventListener("click", () => {
+  toggle(menu.hidden);
+  if (!menu.hidden) bot.focus({ preventScroll: true });
+});
 for (const o of options) o.addEventListener("click", () => choose(o));
-document.addEventListener("click", (e) => {
-  if (chat.contains(e.target)) return;
-  toggle(false);
-  sent.replaceChildren();
-});
-chat.addEventListener("focusout", (e) => {
-  if (e.relatedTarget && !chat.contains(e.relatedTarget)) toggle(false);
-});
 chat.addEventListener("keydown", (e) => {
-  if (e.key !== "Escape") return;
-  toggle(false);
-  sent.replaceChildren();
-  pick.focus({ preventScroll: true });
+  if (e.key === "Escape" && !menu.hidden) {
+    toggle(false);
+    pick.focus({ preventScroll: true });
+  }
 });
 menu.addEventListener("keydown", (e) => {
   const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
   if (!step) return;
   e.preventDefault();
-  const i = options.indexOf(document.activeElement);
-  options[(i + step + options.length) % options.length].focus();
+  const next = options[(options.indexOf(bot) + step + options.length) % options.length];
+  choose(next);
+  next.focus({ preventScroll: true });
 });
 chat.querySelector("form").addEventListener("submit", (e) => {
   e.preventDefault();
-  const { name, provider, ask, say, doing } = bot.dataset;
+  const { name, ask, say } = bot.dataset;
   const typed = text.value.trim();
-  const note = typed ? "Getting started" : doing;
   text.value = "";
+  toggle(false);
   sent.replaceChildren(
-    el("header", "", icon(20), name, el("span", "", provider === name ? "Preview" : `${provider} · Preview`)),
     el("p", "me", typed || ask),
-    el("p", "", typed ? "On it. I'll start from this page and report back here." : say),
-    el("p", "prog", el("i"), note),
+    el("div", "them", bot.querySelector("img").cloneNode(), el("p", "", el("b", "", name), typed ? "On it. I'll start from this page." : say)),
   );
-  feed.append(el("div", "bubble", icon(28), el("div", "", el("b", "", name), note)));
-  while (feed.children.length > 3) feed.firstElementChild.remove();
 });

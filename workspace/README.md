@@ -8,14 +8,14 @@ Edit `config.json`, then publish again.
 
 | Setting | Effect |
 | --- | --- |
-| `selfHostUrl` | Link for the self-hosting section. While empty, the section says "Coming soon" and points to the waitlist. |
+| `selfHostUrl` | Link for the self-hosting section. While empty, the section says it is coming soon and points to the waitlist. |
 | `video` | File name of a video in `site/media/`, such as `demo.mp4`. While empty, the section is hidden. |
 | `contact` | Address for contact and removal requests. |
 | `site` | Public address of the page. |
 
 Copy lives in `site/index.html`. Replace a screenshot with `./import-media.sh <name> <image>`.
 
-The chat bar in the hero is a local preview that sends nothing. Its bots are the options in `#bot-menu`, with icons in `site/bots/`.
+The chat bar in the Agents section is a local preview that sends nothing. Its agents are the options in `#bot-menu`, with icons in `site/bots/`. Grok Bot is the only provider the page names.
 
 ## Work on it
 
