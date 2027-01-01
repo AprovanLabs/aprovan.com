@@ -15,6 +15,8 @@ Edit `config.json`, then publish again.
 
 Copy lives in `site/index.html`. Replace a screenshot with `./import-media.sh <name> <image>`.
 
+The chat bar in the hero is a local preview that sends nothing. Its bots are the options in `#bot-menu`, with icons in `site/bots/`.
+
 ## Work on it
 
 Needs Node 22.12 or later.

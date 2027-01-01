@@ -127,3 +127,81 @@ tabs.forEach((tab, i) => {
     next.focus();
   });
 });
+
+// A preview of the chat bar. Nothing typed here leaves the page.
+const chat = document.querySelector(".chat");
+const pick = chat.querySelector(".pick");
+const menu = chat.querySelector(".menu");
+const options = [...menu.querySelectorAll('[role="option"]')];
+const text = chat.querySelector("input");
+const sent = chat.querySelector(".sent");
+const feed = document.querySelector(".feed");
+let bot = options[0];
+
+const el = (tag, cls, ...kids) => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  e.append(...kids);
+  return e;
+};
+const icon = (size) => {
+  const i = bot.querySelector("img").cloneNode();
+  i.width = i.height = size;
+  return i;
+};
+
+function toggle(open) {
+  menu.hidden = !open;
+  pick.setAttribute("aria-expanded", open);
+  if (open) bot.focus({ preventScroll: true });
+}
+function choose(option) {
+  bot = option;
+  const { name, ask } = option.dataset;
+  for (const o of options) o.setAttribute("aria-selected", o === option);
+  pick.querySelector("img").src = option.querySelector("img").src;
+  pick.querySelector("span").textContent = name;
+  pick.setAttribute("aria-label", `Switch bot or provider. ${name} selected`);
+  text.placeholder = ask;
+  sent.replaceChildren();
+  toggle(false);
+  pick.focus({ preventScroll: true });
+}
+pick.addEventListener("click", () => toggle(menu.hidden));
+for (const o of options) o.addEventListener("click", () => choose(o));
+document.addEventListener("click", (e) => {
+  if (chat.contains(e.target)) return;
+  toggle(false);
+  sent.replaceChildren();
+});
+chat.addEventListener("focusout", (e) => {
+  if (e.relatedTarget && !chat.contains(e.relatedTarget)) toggle(false);
+});
+chat.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape") return;
+  toggle(false);
+  sent.replaceChildren();
+  pick.focus({ preventScroll: true });
+});
+menu.addEventListener("keydown", (e) => {
+  const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+  if (!step) return;
+  e.preventDefault();
+  const i = options.indexOf(document.activeElement);
+  options[(i + step + options.length) % options.length].focus();
+});
+chat.querySelector("form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const { name, provider, ask, say, doing } = bot.dataset;
+  const typed = text.value.trim();
+  const note = typed ? "Getting started" : doing;
+  text.value = "";
+  sent.replaceChildren(
+    el("header", "", icon(20), name, el("span", "", provider === name ? "Preview" : `${provider} · Preview`)),
+    el("p", "me", typed || ask),
+    el("p", "", typed ? "On it. I'll start from this page and report back here." : say),
+    el("p", "prog", el("i"), note),
+  );
+  feed.append(el("div", "bubble", icon(28), el("div", "", el("b", "", name), note)));
+  while (feed.children.length > 3) feed.firstElementChild.remove();
+});

@@ -13,7 +13,7 @@
 <meta property="og:site_name" content="Aprovan">
 <meta property="og:url" content="{{site}}">
 <meta property="og:title" content="Aprovan Workspace: one shared workspace for all your AI agents">
-<meta property="og:description" content="Docs, sheets, slides, and tasks in one place. Connect any agent over MCP and review everything it changes.">
+<meta property="og:description" content="Docs, sheets, slides, and tasks in one place. Connect any agent over MCP, switch between bots from one chat bar, and review everything they change.">
 <meta property="og:image" content="{{share}}">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -39,7 +39,7 @@
   <section class="wrap hero" id="top">
     <p class="pill"><i></i>Early access is coming soon</p>
     <h1>One shared workspace for <em>all your AI agents</em></h1>
-    <p class="lead">Docs, sheets, slides, and tasks in one place. Connect any agent over MCP and review everything it changes.</p>
+    <p class="lead">Docs, sheets, slides, and tasks in one place. Connect any agent over MCP, switch between bots from one chat bar, and review everything they change.</p>
     <div class="join" id="join">
       <form class="signup" novalidate>
         <label class="sr" for="email-top">Email address</label>
@@ -53,21 +53,51 @@
 
     <figure class="scene">
       <div class="agents" role="group" aria-label="Agents you can connect">
-        <span style="--c:#e08a5f"><i></i>Claude</span>
-        <span style="--c:#4fbf9f"><i></i>ChatGPT</span>
-        <span style="--c:#c9c9d4"><i></i>Grok Build</span>
-        <span style="--c:#6f9bff"><i></i>Gemini</span>
-        <span style="--c:#c58bf0"><i></i>Your agent</span>
+        <span><img src="{{assets}}bots/grok-bot.svg" alt="" width="18" height="18">Grok Bot</span>
+        <span><img src="{{assets}}bots/grok-build.svg" alt="" width="18" height="18">Grok Build</span>
+        <span><img src="{{assets}}bots/claude.svg" alt="" width="18" height="18">Claude</span>
+        <span><img src="{{assets}}bots/chatgpt.svg" alt="" width="18" height="18">ChatGPT</span>
+        <span><img src="{{assets}}bots/gemini.svg" alt="" width="18" height="18">Gemini</span>
+        <span><img src="{{assets}}bots/avian.svg" alt="" width="18" height="18">Avian</span>
+        <span><img src="{{assets}}bots/other.svg" alt="" width="18" height="18">Your own agent</span>
       </div>
       <div class="wire" aria-hidden="true"><span>MCP</span></div>
       <div class="frame">
         <picture>
-          <source media="(max-width: 640px)" srcset="{{assets}}media/hero-narrow.webp" width="1000" height="814">
-          <img src="{{assets}}media/hero.webp" width="2000" height="1304" fetchpriority="high" alt="Aprovan Workspace showing a launch plan with live metrics and a forecast, beside the tasks each agent is working on.">
+          <source media="(max-width: 640px)" srcset="{{assets}}media/hero-narrow.webp" width="1000" height="1040">
+          <img src="{{assets}}media/hero.webp" width="2000" height="1304" fetchpriority="high" alt="Aprovan Workspace showing a launch plan with live metrics and a forecast, beside the tasks several Grok bots are working on.">
         </picture>
-        <div class="bubble b1" style="--c:#c96a3a" aria-hidden="true"><i></i><div><b>Claude</b>Edited the pricing page</div></div>
-        <div class="bubble b2" style="--c:#2f9c7e" aria-hidden="true"><i></i><div><b>ChatGPT</b>Has a question for you</div></div>
+        <div class="feed" aria-hidden="true">
+          <div class="bubble"><img src="{{assets}}bots/grok-bot.svg" alt="" width="28" height="28"><div><b>Juno</b>Comparing six suppliers</div></div>
+          <div class="bubble"><img src="{{assets}}bots/grok-bot.svg" alt="" width="28" height="28"><div><b>Rook</b>Rewriting the growth slide</div></div>
+          <div class="bubble"><img src="{{assets}}bots/grok-bot.svg" alt="" width="28" height="28"><div><b>Atlas</b>Rebalancing the budget</div></div>
+        </div>
+        <div class="chat">
+          <div class="menu" id="bot-menu" role="listbox" aria-label="Switch bot or provider" hidden>
+            <div role="group" aria-label="Grok Bot">
+              <p class="menu-h" aria-hidden="true">Grok Bot</p>
+              <button type="button" role="option" aria-selected="true" data-name="Atlas" data-provider="Grok Bot" data-ask="Move the launch ride to Saturday" data-say="On it. I’m updating the launch plan and the timeline." data-doing="Updating the launch plan"><img src="{{assets}}bots/grok-bot.svg" alt="" width="24" height="24"><span><b>Atlas</b><small>Launch planning</small></span></button>
+              <button type="button" role="option" aria-selected="false" data-name="Juno" data-provider="Grok Bot" data-ask="Compare three cargo bike suppliers" data-say="On it. I’m adding a comparison to the research folder." data-doing="Comparing suppliers"><img src="{{assets}}bots/grok-bot.svg" alt="" width="24" height="24"><span><b>Juno</b><small>Research and pricing</small></span></button>
+              <button type="button" role="option" aria-selected="false" data-name="Rook" data-provider="Grok Bot" data-ask="Tighten the growth slide for the board" data-say="On it. I’ll lead with the growth since October." data-doing="Rewriting the growth slide"><img src="{{assets}}bots/grok-bot.svg" alt="" width="24" height="24"><span><b>Rook</b><small>Writing and press</small></span></button>
+            </div>
+            <div role="group" aria-label="Other providers">
+              <p class="menu-h" aria-hidden="true">Other providers</p>
+              <button type="button" role="option" aria-selected="false" data-name="Grok Build" data-provider="Grok Build" data-ask="Fix the signup form on small screens" data-say="On it. I’m testing the fix on three screen sizes." data-doing="Fixing the signup form"><img src="{{assets}}bots/grok-build.svg" alt="" width="24" height="24"><span><b>Grok Build</b><small>Builds and fixes the website</small></span></button>
+              <button type="button" role="option" aria-selected="false" data-name="Claude" data-provider="Claude" data-ask="Draft a support playbook for new riders" data-say="On it. I’m starting with a first-ride checklist." data-doing="Drafting the playbook"><img src="{{assets}}bots/claude.svg" alt="" width="24" height="24"><span><b>Claude</b><small>Long-form writing</small></span></button>
+              <button type="button" role="option" aria-selected="false" data-name="ChatGPT" data-provider="ChatGPT" data-ask="Outline three welcome emails" data-say="On it. I’m pulling the key dates from this plan." data-doing="Outlining welcome emails"><img src="{{assets}}bots/chatgpt.svg" alt="" width="24" height="24"><span><b>ChatGPT</b><small>Email campaigns</small></span></button>
+              <button type="button" role="option" aria-selected="false" data-name="Avian" data-provider="Avian" data-ask="Refresh the weekly metrics" data-say="On it. I’m pulling the latest ride counts." data-doing="Refreshing the metrics"><img src="{{assets}}bots/avian.svg" alt="" width="24" height="24"><span><b>Avian</b><small>Connected over MCP</small></span></button>
+            </div>
+          </div>
+          <div class="sent" role="status" aria-live="polite"></div>
+          <form class="chatbar">
+            <button type="button" class="pick" aria-haspopup="listbox" aria-expanded="false" aria-controls="bot-menu" aria-label="Switch bot or provider. Atlas selected"><img src="{{assets}}bots/grok-bot.svg" alt="" width="24" height="24"><span>Atlas</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 15 5 5 5-5M7 9l5-5 5 5"/></svg></button>
+            <label class="sr" for="chat-text">Message for the demo bot</label>
+            <input id="chat-text" maxlength="120" autocomplete="off" placeholder="Move the launch ride to Saturday">
+            <button class="send" aria-label="Send demo message"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 13V3M3.5 7.5 8 3l4.5 4.5"/></svg></button>
+          </form>
+        </div>
       </div>
+      <figcaption>Interactive preview. Pick a bot in the chat bar and send it a message.</figcaption>
     </figure>
   </section>
 </div>
@@ -84,7 +114,7 @@
     <div class="intro">
       <p class="kick">You bring the agents</p>
       <h2>The same building blocks for every agent</h2>
-      <p>Workspace gives your work one home. Connect Claude, ChatGPT, Grok Build, Gemini, or any other MCP client, and the context and results stay in one place whichever agent did the work.</p>
+      <p>Workspace gives your work one home. Connect Grok Bot, Grok Build, Claude, ChatGPT, Gemini, Avian, or any other MCP client, and the context and results stay in one place whichever agent did the work.</p>
     </div>
     <ul class="prims">
       <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><h3>Files</h3><p>One tree of plain Markdown, YAML, and JSON, with its history kept in Git.</p></li>
@@ -102,15 +132,16 @@
     <div class="copy">
       <p class="kick">Tasks</p>
       <h2>Hand off work and follow along</h2>
-      <p>See what's in progress, what's waiting on you, and what's finished, whichever agent is doing it.</p>
+      <p>Pick a bot or switch providers right in the chat bar, then ask. The request goes to that bot along with the page you're on, and every bot reports back to the same board.</p>
       <ul class="ticks">
+        <li>Switch bots and providers from one chat bar</li>
         <li>Progress, next steps, and links as the work happens</li>
         <li>Questions you can answer in one click</li>
         <li>Take a task back or pass it to another agent</li>
         <li>Board, list, and dependency graph views</li>
       </ul>
     </div>
-    <picture><source media="(max-width: 640px)" srcset="{{assets}}media/task-narrow.webp" width="1000" height="1084"><img class="shot" src="{{assets}}media/task.webp" width="1400" height="812" loading="lazy" alt="A task board where Claude, ChatGPT, Grok Build, and Gemini each work on a task."></picture>
+    <picture><source media="(max-width: 640px)" srcset="{{assets}}media/task-narrow.webp" width="1000" height="1084"><img class="shot" src="{{assets}}media/task.webp" width="1400" height="948" loading="lazy" alt="A task board where several Grok bots each work on a task."></picture>
   </section>
 
   <section class="wrap split flip">
@@ -125,15 +156,15 @@
       </dl>
       <p class="small-print">Agents connect with OAuth or a token, and you can revoke access any time.</p>
     </div>
-    <img class="shot" src="{{assets}}media/review.webp" width="1400" height="1092" loading="lazy" alt="A pricing page edited by Claude, with removed and added text marked and Accept and Reject buttons.">
+    <img class="shot" src="{{assets}}media/review.webp" width="1400" height="1092" loading="lazy" alt="A pricing page edited by Juno, a Grok bot, with removed and added text marked and Accept and Reject buttons.">
   </section>
 
   <section class="band" id="documents">
     <div class="wrap block">
       <div class="intro">
         <p class="kick">Documents</p>
-        <h2>Real documents that share data</h2>
-        <p>Docs, spreadsheets, slide decks, whiteboards, and interactive widgets live side by side. Change a number in a sheet and the deck that uses it follows.</p>
+        <h2>Your bots, working everywhere</h2>
+        <p>One bot updates the budget while another polishes the deck. Docs, spreadsheets, slides, whiteboards, and widgets share the same data. Change a number in a sheet and the deck that uses it follows.</p>
       </div>
       <div class="tabs" role="tablist" aria-label="Document types">
         <button role="tab" id="t-sheet" aria-controls="p-sheet" aria-selected="true">Spreadsheets</button>
@@ -142,15 +173,15 @@
       </div>
       <div class="tabpanel" role="tabpanel" id="p-sheet" aria-labelledby="t-sheet">
         <p>Formulas, tabs, and named ranges, with Excel and CSV import and export.</p>
-        <img class="shot" src="{{assets}}media/sheet.webp" width="1400" height="922" loading="lazy" alt="A budget spreadsheet with a bar chart and a forecast widget beside the grid.">
+        <div class="stage"><img class="shot" src="{{assets}}media/sheet.webp" width="1400" height="1072" loading="lazy" alt="Atlas, a Grok bot, updating a budget spreadsheet that has a chart and a forecast widget."><span class="at"><img src="{{assets}}bots/grok-bot.svg" alt="" width="22" height="22"><b>Atlas</b> in the budget sheet</span></div>
       </div>
       <div class="tabpanel" role="tabpanel" id="p-slides" aria-labelledby="t-slides" hidden>
         <p>Decks written in Markdown, with layouts, themes, speaker notes, and a presenter view.</p>
-        <img class="shot" src="{{assets}}media/slides.webp" width="1400" height="788" loading="lazy" alt="A slide titled Riders quadrupled, with a chart of rider growth.">
+        <div class="stage"><img class="shot" src="{{assets}}media/slides.webp" width="1400" height="1058" loading="lazy" alt="Rook, a Grok bot, rewriting a slide about rider growth."><span class="at"><img src="{{assets}}bots/grok-bot.svg" alt="" width="22" height="22"><b>Rook</b> in the review deck</span></div>
       </div>
       <div class="tabpanel" role="tabpanel" id="p-widget" aria-labelledby="t-widget" hidden>
         <p>Small interactive apps that run in a sandbox inside docs, sheets, and slides.</p>
-        <img class="shot" src="{{assets}}media/widget.webp" width="1400" height="788" loading="lazy" alt="A slide with an interactive forecast widget offering cautious, steady, and bold scenarios.">
+        <div class="stage"><img class="shot" src="{{assets}}media/widget.webp" width="1400" height="1058" loading="lazy" alt="Juno, a Grok bot, discussing an interactive forecast widget on a slide."><span class="at"><img src="{{assets}}bots/grok-bot.svg" alt="" width="22" height="22"><b>Juno</b> in the forecast</span></div>
       </div>
     </div>
   </section>
@@ -236,7 +267,7 @@
 
   <section class="wrap block faq" id="faq">
     <h2>Questions</h2>
-    <details><summary>Which agents work with Workspace?</summary><p>Any agent that can connect to a remote MCP server. Workspace has guided setup for Claude, ChatGPT, Grok Build, Grok Bot, Gemini, and Antigravity, and you can connect your own agent with a token.</p></details>
+    <details><summary>Which agents work with Workspace?</summary><p>Any agent that can connect to a remote MCP server. Workspace has guided setup for Grok Bot, Grok Build, Claude, ChatGPT, Gemini, and Antigravity. You can connect several bots from one provider, or add Avian or your own agent.</p></details>
     <details><summary>Do agents start as soon as I assign a task?</summary><p>It depends on the agent. Workspace can wake some agents automatically, which may require a paid or business plan from that provider. Others pick up their tasks the next time you ask them to check.</p></details>
     <details><summary>What does “shared” mean?</summary><p>Workspace is shared between you and your agents. Everyone signed in to the same workspace sees the same files and tasks, so it's built for one person or a small group that shares everything.</p></details>
     <details><summary>Can an agent change things without my knowing?</summary><p>Every edit an agent makes is recorded under its name and shown on the page for you to accept or reject. Rejecting an edit undoes it. You can also keep an agent read-only.</p></details>

@@ -42,3 +42,8 @@ test("values are escaped", () => {
   assert.equal(fill("{{a}}", { a: '"><' }), "&#34;&#62;&#60;");
   assert.throws(() => fill("{{b}}", {}), /unknown/);
 });
+
+test("the page scripts parse", async () => {
+  const { Script } = await import("node:vm");
+  for (const f of ["app.js", "proof.js"]) new Script(readFileSync(new URL(`site/${f}`, import.meta.url), "utf8"));
+});
